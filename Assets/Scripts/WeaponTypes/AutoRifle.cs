@@ -7,6 +7,15 @@ public class AutoRifle : Weapon
 
     protected override void Fire()
     {
+        if (playerCamera == null)
+            playerCamera = Camera.main;
+
+        if (playerCamera == null)
+        {
+            Debug.LogError("AutoRifle: Assign a player camera or tag the camera as MainCamera.", this);
+            return;
+        }
+
         Ray ray = playerCamera.ViewportPointToRay(
             new Vector3(0.5f, 0.5f, 0f)
         );
@@ -16,7 +25,7 @@ public class AutoRifle : Weapon
             Debug.Log("Auto Rifle hit: " + hit.collider.name);
 
             TargetHealth target =
-                hit.collider.GetComponent<TargetHealth>();
+                hit.collider.GetComponentInParent<TargetHealth>();
 
             if (target != null)
             {

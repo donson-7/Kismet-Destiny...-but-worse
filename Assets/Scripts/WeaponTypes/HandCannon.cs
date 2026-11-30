@@ -7,8 +7,11 @@ public class HandCannon : Weapon
     protected override void Fire()
     {
         if (playerCamera == null)
+            playerCamera = Camera.main;
+
+        if (playerCamera == null)
         {
-            Debug.LogError("HandCannon: playerCamera is not assigned.", this);
+            Debug.LogError("HandCannon: Assign a player camera or tag the camera as MainCamera.", this);
             return;
         }
 
@@ -21,7 +24,7 @@ public class HandCannon : Weapon
             Debug.Log("Hand Cannon hit: " + hit.collider.name);
 
             TargetHealth target =
-                hit.collider.GetComponent<TargetHealth>();
+                hit.collider.GetComponentInParent<TargetHealth>();
 
             if (target != null)
             {
