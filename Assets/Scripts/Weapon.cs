@@ -23,7 +23,6 @@ public abstract class Weapon : MonoBehaviour
 
     protected virtual void Awake()
     {
-        Debug.Log("Weapon is active on " + name, this);
         ApplyWeaponData();
         currentAmmo = magazineSize;
     }
@@ -52,28 +51,13 @@ public abstract class Weapon : MonoBehaviour
 
     public virtual void TryShoot()
     {
-        if (isReloading)
-        {
-            Debug.Log("Shot blocked because the weapon is reloading.", this);
-            return;
-        }
-        if (currentAmmo <= 0)
-        {
-            Debug.LogWarning($"{name}: Out of ammo. Press R to reload.", this);
-            return;
-        }
-        if (fireRate <= 0f)
-        {
-            Debug.LogError($"{name}: Fire rate must be greater than zero.", this);
-            return;
-        }
+        if (isReloading) return;
+        if (currentAmmo <= 0) return;
         if (Time.time < nextFireTime) return;
 
         nextFireTime = Time.time + (1f / fireRate);
 
         currentAmmo--;
-
-        Debug.Log($"Firing {name}. Ammo remaining: {currentAmmo}", this);
 
         Fire();
     }

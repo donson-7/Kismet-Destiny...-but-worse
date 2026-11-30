@@ -4,11 +4,11 @@ using UnityEngine;
 public class WeaponData : ScriptableObject
 {
 public string weaponName;
-    public float damage = 25f;
-    public float fireRate = 5f;
-    public float range = 100f;
+    public float damage;
+    public float fireRate;
+    public float range;
 
-    public int magazineSize = 30;
-    public int startingReserveAmmo = 120;
+    public int magazineSize;
+    public int startingReserveAmmo;
 }
 
