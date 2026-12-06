@@ -27,12 +27,13 @@ public class PlayerAction : MonoBehaviour
     private float PickupInteractRange = 3.5f;
 
     public bool IsCombatInputEnabled { get; set; } = true;
-    public WeaponPickup FocusedPickup { get; private set; }
+    public IInteractable FocusedInteractable { get; private set; }
+    public WeaponPickup FocusedPickup => FocusedInteractable as WeaponPickup;
 
     // Update is called once per frame
     void Update()
     {
-        UpdateFocusedPickup();
+        UpdateFocusedInteractable();
 
         if (!IsCombatInputEnabled)
         {
@@ -95,10 +96,10 @@ public class PlayerAction : MonoBehaviour
             GunSelector.ActiveGun.StartReload();
         }
 
-        if (Keyboard.current[InteractKey].wasPressedThisFrame && FocusedPickup != null)
+        if (Keyboard.current[InteractKey].wasPressedThisFrame && FocusedInteractable != null)
         {
-            FocusedPickup.TryCollect(GunSelector);
-            FocusedPickup = null;
+            FocusedInteractable.Interact(GunSelector);
+            FocusedInteractable = null;
         }
 
         if (Keyboard.current[DropWeaponKey].wasPressedThisFrame && GunSelector.ActiveWeaponInstance != null)
@@ -107,9 +108,9 @@ public class PlayerAction : MonoBehaviour
         }
     }
 
-    private void UpdateFocusedPickup()
+    private void UpdateFocusedInteractable()
     {
-        FocusedPickup = null;
+        FocusedInteractable = null;
 
         Collider[] nearby = Physics.OverlapSphere(
             transform.position + Vector3.up * 0.8f,
@@ -132,21 +133,22 @@ public class PlayerAction : MonoBehaviour
                 continue;
             }
 
-            WeaponPickup pickup = nearby[i].GetComponentInParent<WeaponPickup>();
-            if (pickup == null)
+            IInteractable interactable = nearby[i].GetComponentInParent<IInteractable>();
+            if (interactable == null)
             {
                 continue;
             }
 
-            Vector3 toPickup = pickup.transform.position - viewTransform.position;
-            float distance = toPickup.magnitude;
-            float anglePenalty = Vector3.Angle(viewTransform.forward, toPickup.normalized) * 0.04f;
+            Component comp = interactable as Component;
+            Vector3 toTarget = comp.transform.position - viewTransform.position;
+            float distance = toTarget.magnitude;
+            float anglePenalty = Vector3.Angle(viewTransform.forward, toTarget.normalized) * 0.04f;
             float score = distance + anglePenalty;
 
             if (score < bestScore)
             {
                 bestScore = score;
-                FocusedPickup = pickup;
+                FocusedInteractable = interactable;
             }
         }
     }

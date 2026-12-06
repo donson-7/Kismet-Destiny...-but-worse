@@ -2,8 +2,7 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>
-/// Manages stored <see cref="WeaponInstance"/> items, equipped loadout slots,
-/// and the currently active equipped weapon.
+/// Manages stored <see cref="WeaponInstance"/> items, equipped loadout slots, and active slot switching.
 /// </summary>
 public class WeaponInventory
 {
@@ -16,23 +15,14 @@ public class WeaponInventory
     public int MaxCapacity { get; }
     public int ActiveSlotIndex { get; private set; } = -1;
     public bool IsFull => MaxCapacity > 0 && weapons.Count >= MaxCapacity;
-
-    public WeaponInstance ActiveWeapon =>
-        IsValidSlotIndex(ActiveSlotIndex) ? equippedSlots[ActiveSlotIndex] : null;
+    public WeaponInstance ActiveWeapon => IsValidSlot(ActiveSlotIndex) ? equippedSlots[ActiveSlotIndex] : null;
 
     public int EquippedCount
     {
         get
         {
             int count = 0;
-            for (int i = 0; i < equippedSlots.Length; i++)
-            {
-                if (equippedSlots[i] != null)
-                {
-                    count++;
-                }
-            }
-
+            for (int i = 0; i < equippedSlots.Length; i++) if (equippedSlots[i] != null) count++;
             return count;
         }
     }
@@ -45,39 +35,22 @@ public class WeaponInventory
 
     public WeaponInventory(int equippedSlotCount = 2, int maxCapacity = 0)
     {
-        if (equippedSlotCount < 1)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(equippedSlotCount),
-                "Equipped slot count must be at least 1.");
-        }
-
+        if (equippedSlotCount < 1) throw new ArgumentOutOfRangeException(nameof(equippedSlotCount));
         MaxCapacity = maxCapacity;
         equippedSlots = new WeaponInstance[equippedSlotCount];
     }
 
     public WeaponInstance AddWeapon(GunScriptableObject definition)
     {
-        if (definition == null || IsFull)
-        {
-            return null;
-        }
-
+        if (definition == null || IsFull) return null;
         WeaponInstance instance = new WeaponInstance(definition);
         return AddWeapon(instance) ? instance : null;
     }
 
     public bool AddWeapon(WeaponInstance instance)
     {
-        if (instance == null || instance.Definition == null || IsFull)
-        {
+        if (instance == null || instance.Definition == null || IsFull || Contains(instance) || GetById(instance.InstanceId) != null)
             return false;
-        }
-
-        if (Contains(instance) || GetById(instance.InstanceId) != null)
-        {
-            return false;
-        }
 
         weapons.Add(instance);
         OnWeaponAdded?.Invoke(instance);
@@ -86,313 +59,103 @@ public class WeaponInventory
 
     public bool RemoveWeapon(WeaponInstance instance)
     {
-        if (instance == null || !weapons.Contains(instance))
-        {
-            return false;
-        }
-
-        if (IsEquipped(instance))
-        {
-            Unequip(instance);
-        }
-
+        if (instance == null || !weapons.Contains(instance)) return false;
+        if (IsEquipped(instance)) Unequip(instance);
         weapons.Remove(instance);
         OnWeaponRemoved?.Invoke(instance);
         return true;
     }
 
-    public bool RemoveWeapon(string instanceId)
-    {
-        WeaponInstance instance = GetById(instanceId);
-        return RemoveWeapon(instance);
-    }
+    public bool RemoveWeapon(string instanceId) => RemoveWeapon(GetById(instanceId));
+    public bool Contains(WeaponInstance instance) => instance != null && weapons.Contains(instance);
+    public WeaponInstance GetById(string id) => string.IsNullOrEmpty(id) ? null : weapons.Find(w => w.InstanceId == id);
+    public WeaponInstance FindFirstByType(GunType type) => weapons.Find(w => w.Type == type);
+    public WeaponInstance FindFirstByDefinition(GunScriptableObject def) => def == null ? null : weapons.Find(w => w.Definition == def);
+    public WeaponInstance GetWeaponInSlot(int slot) => IsValidSlot(slot) ? equippedSlots[slot] : null;
+    public int GetSlotIndex(WeaponInstance instance) => instance == null ? -1 : Array.IndexOf(equippedSlots, instance);
+    public bool IsEquipped(WeaponInstance instance) => GetSlotIndex(instance) != -1;
 
-    public bool Contains(WeaponInstance instance)
-    {
-        return instance != null && weapons.Contains(instance);
-    }
-
-    public WeaponInstance GetById(string instanceId)
-    {
-        if (string.IsNullOrEmpty(instanceId))
-        {
-            return null;
-        }
-
-        for (int i = 0; i < weapons.Count; i++)
-        {
-            if (weapons[i].InstanceId == instanceId)
-            {
-                return weapons[i];
-            }
-        }
-
-        return null;
-    }
-
-    public WeaponInstance FindFirstByType(GunType type)
-    {
-        for (int i = 0; i < weapons.Count; i++)
-        {
-            if (weapons[i].Type == type)
-            {
-                return weapons[i];
-            }
-        }
-
-        return null;
-    }
-
-    public WeaponInstance FindFirstByDefinition(GunScriptableObject definition)
-    {
-        if (definition == null)
-        {
-            return null;
-        }
-
-        for (int i = 0; i < weapons.Count; i++)
-        {
-            if (weapons[i].Definition == definition)
-            {
-                return weapons[i];
-            }
-        }
-
-        return null;
-    }
-
-    public WeaponInstance GetWeaponInSlot(int slotIndex)
-    {
-        return IsValidSlotIndex(slotIndex) ? equippedSlots[slotIndex] : null;
-    }
-
-    public int GetSlotIndex(WeaponInstance instance)
-    {
-        if (instance == null)
-        {
-            return -1;
-        }
-
-        for (int i = 0; i < equippedSlots.Length; i++)
-        {
-            if (equippedSlots[i] == instance)
-            {
-                return i;
-            }
-        }
-
-        return -1;
-    }
-
-    public bool IsEquipped(WeaponInstance instance)
-    {
-        return GetSlotIndex(instance) != -1;
-    }
-
-    /// <summary>
-    /// Equips an inventory weapon into the first available slot, or replaces the active slot if all slots are full.
-    /// </summary>
     public bool Equip(WeaponInstance instance)
     {
-        if (!Contains(instance))
-        {
-            return false;
-        }
+        if (!Contains(instance)) return false;
+        int existing = GetSlotIndex(instance);
+        if (existing != -1) { if (ActiveSlotIndex == -1) SwitchToSlot(existing); return true; }
 
-        int existingSlot = GetSlotIndex(instance);
-        if (existingSlot != -1)
-        {
-            if (ActiveSlotIndex == -1)
-            {
-                SwitchToSlot(existingSlot);
-            }
-
-            return true;
-        }
-
-        int emptySlot = FindFirstEmptySlot();
-        int targetSlot = emptySlot != -1
-            ? emptySlot
-            : (ActiveSlotIndex >= 0 ? ActiveSlotIndex : 0);
-
-        return Equip(instance, targetSlot);
+        int empty = Array.IndexOf(equippedSlots, null);
+        return Equip(instance, empty != -1 ? empty : Math.Max(0, ActiveSlotIndex));
     }
 
-    /// <summary>
-    /// Equips an inventory weapon into a specific loadout slot.
-    /// </summary>
     public bool Equip(WeaponInstance instance, int slotIndex)
     {
-        if (!Contains(instance) || !IsValidSlotIndex(slotIndex))
-        {
-            return false;
-        }
+        if (!Contains(instance) || !IsValidSlot(slotIndex)) return false;
+        int existing = GetSlotIndex(instance);
+        if (existing == slotIndex) { if (ActiveSlotIndex == -1) SwitchToSlot(slotIndex); return true; }
 
-        int existingSlot = GetSlotIndex(instance);
-        if (existingSlot == slotIndex)
-        {
-            if (ActiveSlotIndex == -1)
-            {
-                SwitchToSlot(slotIndex);
-            }
+        WeaponInstance prevActive = ActiveWeapon;
+        bool movingActive = existing != -1 && existing == ActiveSlotIndex;
 
-            return true;
-        }
-
-        WeaponInstance previousActive = ActiveWeapon;
-        bool wasActiveSlot = existingSlot != -1 && existingSlot == ActiveSlotIndex;
-
-        if (existingSlot != -1)
-        {
-            equippedSlots[existingSlot] = null;
-        }
-
+        if (existing != -1) equippedSlots[existing] = null;
         WeaponInstance displaced = equippedSlots[slotIndex];
         equippedSlots[slotIndex] = instance;
 
-        if (ActiveSlotIndex == -1 || wasActiveSlot)
-        {
-            ActiveSlotIndex = slotIndex;
-        }
+        if (ActiveSlotIndex == -1 || movingActive) ActiveSlotIndex = slotIndex;
 
-        if (existingSlot != -1)
-        {
-            OnWeaponUnequipped?.Invoke(instance, existingSlot);
-        }
-
-        if (displaced != null)
-        {
-            OnWeaponUnequipped?.Invoke(displaced, slotIndex);
-        }
-
+        if (existing != -1) OnWeaponUnequipped?.Invoke(instance, existing);
+        if (displaced != null) OnWeaponUnequipped?.Invoke(displaced, slotIndex);
         OnWeaponEquipped?.Invoke(instance, slotIndex);
-
-        WeaponInstance newActive = ActiveWeapon;
-        if (newActive != previousActive)
-        {
-            OnActiveWeaponChanged?.Invoke(previousActive, newActive);
-        }
-
+        if (ActiveWeapon != prevActive) OnActiveWeaponChanged?.Invoke(prevActive, ActiveWeapon);
         return true;
     }
 
     public bool UnequipSlot(int slotIndex)
     {
-        if (!IsValidSlotIndex(slotIndex) || equippedSlots[slotIndex] == null)
-        {
-            return false;
-        }
-
+        if (!IsValidSlot(slotIndex) || equippedSlots[slotIndex] == null) return false;
         WeaponInstance removed = equippedSlots[slotIndex];
         bool wasActive = ActiveSlotIndex == slotIndex;
         equippedSlots[slotIndex] = null;
 
         OnWeaponUnequipped?.Invoke(removed, slotIndex);
-
         if (wasActive)
         {
-            ActiveSlotIndex = FindFallbackOccupiedSlot(slotIndex);
+            ActiveSlotIndex = FindNextOccupied(slotIndex, 1);
             OnActiveWeaponChanged?.Invoke(removed, ActiveWeapon);
         }
-
         return true;
     }
 
-    public bool Unequip(WeaponInstance instance)
-    {
-        int slotIndex = GetSlotIndex(instance);
-        return slotIndex != -1 && UnequipSlot(slotIndex);
-    }
+    public bool Unequip(WeaponInstance instance) => UnequipSlot(GetSlotIndex(instance));
 
     public bool SwitchToSlot(int slotIndex)
     {
-        if (!IsValidSlotIndex(slotIndex) || equippedSlots[slotIndex] == null)
-        {
-            return false;
-        }
+        if (!IsValidSlot(slotIndex) || equippedSlots[slotIndex] == null) return false;
+        if (ActiveSlotIndex == slotIndex) return true;
 
-        if (ActiveSlotIndex == slotIndex)
-        {
-            return true;
-        }
-
-        WeaponInstance previous = ActiveWeapon;
+        WeaponInstance prev = ActiveWeapon;
         ActiveSlotIndex = slotIndex;
-        OnActiveWeaponChanged?.Invoke(previous, equippedSlots[slotIndex]);
+        OnActiveWeaponChanged?.Invoke(prev, equippedSlots[slotIndex]);
         return true;
     }
 
-    public bool SwitchNext()
+    public bool SwitchNext() => SwitchByStep(1);
+    public bool SwitchPrevious() => SwitchByStep(-1);
+
+    private bool SwitchByStep(int step)
     {
-        return SwitchByOffset(1);
+        int start = ActiveSlotIndex >= 0 ? ActiveSlotIndex : (step > 0 ? -1 : 0);
+        int candidate = FindNextOccupied(start, step);
+        return candidate != -1 && candidate != ActiveSlotIndex && SwitchToSlot(candidate);
     }
 
-    public bool SwitchPrevious()
+    private int FindNextOccupied(int start, int step)
     {
-        return SwitchByOffset(-1);
-    }
-
-    private bool SwitchByOffset(int step)
-    {
-        int slotCount = equippedSlots.Length;
-        if (slotCount == 0)
+        int n = equippedSlots.Length;
+        for (int i = 1; i <= n; i++)
         {
-            return false;
+            int idx = ((start + i * step) % n + n) % n;
+            if (equippedSlots[idx] != null) return idx;
         }
-
-        int start = ActiveSlotIndex;
-        if (start < 0)
-        {
-            start = step > 0 ? -1 : 0;
-        }
-
-        for (int offset = 1; offset <= slotCount; offset++)
-        {
-            int candidate = ((start + (offset * step)) % slotCount + slotCount) % slotCount;
-            if (equippedSlots[candidate] != null)
-            {
-                if (candidate == ActiveSlotIndex)
-                {
-                    return false;
-                }
-
-                return SwitchToSlot(candidate);
-            }
-        }
-
-        return false;
-    }
-
-    private int FindFirstEmptySlot()
-    {
-        for (int i = 0; i < equippedSlots.Length; i++)
-        {
-            if (equippedSlots[i] == null)
-            {
-                return i;
-            }
-        }
-
         return -1;
     }
 
-    private int FindFallbackOccupiedSlot(int clearedSlot)
-    {
-        int slotCount = equippedSlots.Length;
-        for (int offset = 1; offset < slotCount; offset++)
-        {
-            int candidate = (clearedSlot + offset) % slotCount;
-            if (equippedSlots[candidate] != null)
-            {
-                return candidate;
-            }
-        }
-
-        return -1;
-    }
-
-    private bool IsValidSlotIndex(int slotIndex)
-    {
-        return slotIndex >= 0 && slotIndex < equippedSlots.Length;
-    }
+    private bool IsValidSlot(int slot) => slot >= 0 && slot < equippedSlots.Length;
 }

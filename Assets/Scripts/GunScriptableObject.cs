@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Pool;
 using Object = UnityEngine.Object;
@@ -14,7 +13,6 @@ public class GunScriptableObject : ScriptableObject
     public GameObject ModelPrefab;
     public Vector3 SpawnPoint;
     public Vector3 SpawnRotation;
-
     public ShootConfig ShootConfig;
     public TrailConfig TrailConfig;
 
@@ -54,225 +52,105 @@ public class GunScriptableObject : ScriptableObject
 
     public void Spawn(Transform Parent, MonoBehaviour ActiveMonoBehaviour)
     {
-        if (ModelPrefab == null)
+        if (ModelPrefab == null || Parent == null || ActiveMonoBehaviour == null || ShootConfig == null || TrailConfig == null)
         {
-            Debug.LogError($"Gun '{Name}' has no ModelPrefab assigned.");
+            Debug.LogError($"Gun '{Name}' cannot spawn because required references are missing.");
             return;
         }
 
-        if (Parent == null)
-        {
-            Debug.LogError($"Gun '{Name}' has no parent Transform assigned.");
-            return;
-        }
-
-        if (ActiveMonoBehaviour == null)
-        {
-            Debug.LogError($"Gun '{Name}' has no active MonoBehaviour assigned.");
-            return;
-        }
-
-        if (ShootConfig == null)
-        {
-            Debug.LogError($"Gun '{Name}' has no ShootConfig assigned.");
-            return;
-        }
-
-        if (TrailConfig == null)
-        {
-            Debug.LogError($"Gun '{Name}' has no TrailConfig assigned.");
-            return;
-        }
-
-        if (Model != null)
-        {
-            Despawn();
-        }
+        if (Model != null) Despawn();
 
         this.ActiveMonoBehaviour = ActiveMonoBehaviour;
-        LastShootTime = 0; // in editor this will not be properly reset, in build it's fine
-        TrailPool = new ObjectPool<TrailRenderer>(CreateTrail, actionOnDestroy: DestroyTrail);
-
-        if (currentAmmo < 0)
-        {
-            InitializeAmmo();
-        }
+        LastShootTime = 0f;
+        TrailPool = new ObjectPool<TrailRenderer>(CreateTrail, actionOnDestroy: t => { if (t != null) DestroyObj(t.gameObject); });
+        if (currentAmmo < 0) InitializeAmmo();
 
         Model = Instantiate(ModelPrefab);
         Model.transform.SetParent(Parent, false);
         Model.transform.localPosition = SpawnPoint;
         Model.transform.localRotation = Quaternion.Euler(SpawnRotation);
-
         ShootSystem = Model.GetComponentInChildren<ParticleSystem>();
-
-        if (ShootSystem == null)
-        {
-            Debug.LogError(
-                $"Gun '{Name}' ModelPrefab '{ModelPrefab.name}' has no ParticleSystem. " +
-                "Add a ParticleSystem to the prefab or one of its children.");
-        }
+        if (ShootSystem == null) Debug.LogError($"Gun '{Name}' ModelPrefab '{ModelPrefab.name}' has no ParticleSystem.");
     }
 
-    /// <summary>
-    /// Shows or hides the spawned weapon model without destroying pooled resources.
-    /// </summary>
     public void SetModelActive(bool isActive)
     {
-        if (!isActive)
-        {
-            CancelReload();
-        }
-
-        if (Model != null)
-        {
-            Model.SetActive(isActive);
-        }
+        if (!isActive) CancelReload();
+        if (Model != null) Model.SetActive(isActive);
     }
 
-    /// <summary>
-    /// Despawns the weapon model and clears pooled trails for this runtime instance.
-    /// </summary>
     public void Despawn()
     {
         CancelReload();
-
-        if (Model != null)
-        {
-            DestroyUnityObject(Model);
-            Model = null;
-        }
-
+        DestroyObj(Model);
+        Model = null;
         ShootSystem = null;
         ActiveMonoBehaviour = null;
-
-        ObjectPool<TrailRenderer> poolToClear = TrailPool;
+        ObjectPool<TrailRenderer> pool = TrailPool;
         TrailPool = null;
-        poolToClear?.Clear();
+        pool?.Clear();
     }
 
     public bool StartReload()
     {
-        if (ActiveMonoBehaviour == null || ShootConfig == null || isReloading || CurrentAmmo >= MaxAmmo)
-        {
-            return false;
-        }
-
+        if (ActiveMonoBehaviour == null || ShootConfig == null || isReloading || CurrentAmmo >= MaxAmmo) return false;
         reloadCoroutine = ActiveMonoBehaviour.StartCoroutine(ReloadRoutine());
         return true;
     }
 
     public void CancelReload()
     {
-        if (reloadCoroutine != null && ActiveMonoBehaviour != null)
-        {
-            ActiveMonoBehaviour.StopCoroutine(reloadCoroutine);
-        }
-
+        if (reloadCoroutine != null && ActiveMonoBehaviour != null) ActiveMonoBehaviour.StopCoroutine(reloadCoroutine);
         reloadCoroutine = null;
-        if (isReloading || reloadProgress > 0f)
-        {
-            isReloading = false;
-            reloadProgress = 0f;
-            OnReloadStateChanged?.Invoke(false, 0f);
-        }
+        if (!isReloading && reloadProgress <= 0f) return;
+        isReloading = false;
+        reloadProgress = 0f;
+        OnReloadStateChanged?.Invoke(false, 0f);
     }
 
     public void Shoot()
     {
-        if (ShootSystem == null || ActiveMonoBehaviour == null || ShootConfig == null || TrailConfig == null)
-        {
-            Debug.LogError($"Gun '{Name}' cannot shoot because it was not spawned or is missing configuration.");
-            return;
-        }
-
-        if (isReloading)
-        {
-            return;
-        }
-
-        if (currentAmmo < 0)
-        {
-            currentAmmo = MaxAmmo;
-        }
+        if (ShootSystem == null || ActiveMonoBehaviour == null || ShootConfig == null || TrailConfig == null) return;
+        if (isReloading) return;
+        if (currentAmmo < 0) currentAmmo = MaxAmmo;
 
         if (currentAmmo <= 0)
         {
-            if (Time.time > lastDryFireTime + 0.25f)
-            {
-                lastDryFireTime = Time.time;
-                OnDryFire?.Invoke();
-            }
-
+            if (Time.time > lastDryFireTime + 0.25f) { lastDryFireTime = Time.time; OnDryFire?.Invoke(); }
             StartReload();
             return;
         }
 
-        if (Time.time > ShootConfig.FireRate + LastShootTime)
+        if (Time.time <= ShootConfig.FireRate + LastShootTime) return;
+
+        LastShootTime = Time.time;
+        currentAmmo = Mathf.Max(0, currentAmmo - 1);
+        OnAmmoChanged?.Invoke(currentAmmo, MaxAmmo);
+        ShootSystem.Play();
+        OnFired?.Invoke();
+
+        int pellets = Mathf.Max(1, ShootConfig.PelletsPerShot);
+        for (int i = 0; i < pellets; i++)
         {
-            LastShootTime = Time.time;
-            currentAmmo = Mathf.Max(0, currentAmmo - 1);
-            OnAmmoChanged?.Invoke(currentAmmo, MaxAmmo);
+            Vector3 dir = (ShootSystem.transform.forward + new Vector3(
+                Random.Range(-ShootConfig.Spread.x, ShootConfig.Spread.x),
+                Random.Range(-ShootConfig.Spread.y, ShootConfig.Spread.y),
+                Random.Range(-ShootConfig.Spread.z, ShootConfig.Spread.z))).normalized;
 
-            ShootSystem.Play();
-            OnFired?.Invoke();
-
-            int pelletCount = Mathf.Max(1, ShootConfig.PelletsPerShot);
-            for (int i = 0; i < pelletCount; i++)
+            Vector3 start = ShootSystem.transform.position;
+            Vector3 end = start + dir * TrailConfig.MissDistance;
+            if (Physics.Raycast(start, dir, out RaycastHit hit, float.MaxValue, ShootConfig.HitMask))
             {
-                Vector3 shootDirection = ShootSystem.transform.forward
-                    + new Vector3(
-                        Random.Range(
-                            -ShootConfig.Spread.x,
-                            ShootConfig.Spread.x
-                        ),
-                        Random.Range(
-                            -ShootConfig.Spread.y,
-                            ShootConfig.Spread.y
-                        ),
-                         Random.Range(
-                            -ShootConfig.Spread.z,
-                            ShootConfig.Spread.z
-                        )
-                    );
-                shootDirection.Normalize();
-
-                if (Physics.Raycast(
-                    ShootSystem.transform.position,
-                    shootDirection,
-                    out RaycastHit hit,
-                    float.MaxValue,
-                    ShootConfig.HitMask
-                    ))
+                end = hit.point;
+                IDamageable target = hit.collider != null ? hit.collider.GetComponentInParent<IDamageable>() : null;
+                if (target != null && !target.IsDead)
                 {
-                    IDamageable damageable = hit.collider != null
-                        ? hit.collider.GetComponentInParent<IDamageable>()
-                        : null;
-                    if (damageable != null && !damageable.IsDead)
-                    {
-                        float damage = Mathf.Max(0f, ShootConfig.BaseDamage);
-                        damageable.TakeDamage(damage, hit.point, shootDirection);
-                        OnTargetHit?.Invoke(hit, damage);
-                    }
-
-                    ActiveMonoBehaviour.StartCoroutine(
-                        PlayTrail(
-                            ShootSystem.transform.position,
-                            hit.point,
-                            hit
-                        )
-                    );
-                }
-                else
-                {
-                    ActiveMonoBehaviour.StartCoroutine(
-                       PlayTrail(
-                           ShootSystem.transform.position,
-                           ShootSystem.transform.position + (shootDirection * TrailConfig.MissDistance),
-                           new RaycastHit()
-                       )
-                   );
+                    target.TakeDamage(Mathf.Max(0f, ShootConfig.BaseDamage), hit.point, dir);
+                    OnTargetHit?.Invoke(hit, ShootConfig.BaseDamage);
                 }
             }
+
+            ActiveMonoBehaviour.StartCoroutine(PlayTrail(start, end));
         }
     }
 
@@ -282,12 +160,9 @@ public class GunScriptableObject : ScriptableObject
         reloadProgress = 0f;
         OnReloadStateChanged?.Invoke(true, 0f);
 
-        float duration = ShootConfig != null ? Mathf.Max(0.1f, ShootConfig.ReloadDuration) : 1f;
-        float elapsed = 0f;
-
-        while (elapsed < duration)
+        float duration = Mathf.Max(0.1f, ShootConfig.ReloadDuration);
+        for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
         {
-            elapsed += Time.deltaTime;
             reloadProgress = Mathf.Clamp01(elapsed / duration);
             OnReloadStateChanged?.Invoke(true, reloadProgress);
             yield return null;
@@ -297,117 +172,60 @@ public class GunScriptableObject : ScriptableObject
         isReloading = false;
         reloadProgress = 0f;
         reloadCoroutine = null;
-
         OnAmmoChanged?.Invoke(currentAmmo, MaxAmmo);
         OnReloadStateChanged?.Invoke(false, 0f);
     }
 
-    private IEnumerator PlayTrail(Vector3 StartPoint, Vector3 EndPoint, RaycastHit Hit)
+    private IEnumerator PlayTrail(Vector3 start, Vector3 end)
     {
         ObjectPool<TrailRenderer> ownerPool = TrailPool;
-        if (ownerPool == null)
-        {
-            yield break;
-        }
-
-        TrailRenderer instance = ownerPool.Get();
-        if (instance == null)
-        {
-            yield break;
-        }
+        TrailRenderer instance = ownerPool?.Get();
+        if (instance == null) yield break;
 
         instance.gameObject.SetActive(true);
-        instance.transform.position = StartPoint;
-        yield return null; // avoid position carry-over from last frame if reused
-
-        if (instance == null)
-        {
-            yield break;
-        }
+        instance.transform.position = start;
+        yield return null;
+        if (instance == null) yield break;
 
         instance.emitting = true;
-
-        float distance = Vector3.Distance(StartPoint, EndPoint);
-        float remainingDistance = distance;
-        while (remainingDistance > 0 && instance != null && TrailConfig != null)
+        float dist = Vector3.Distance(start, end);
+        float remaining = dist;
+        while (remaining > 0f && instance != null && TrailConfig != null)
         {
-            instance.transform.position = Vector3.Lerp(
-                StartPoint,
-                EndPoint,
-                Mathf.Clamp01(1 - (remainingDistance / distance))
-                );
-            remainingDistance -= TrailConfig.SimulationSpeed * Time.deltaTime;
-
+            instance.transform.position = Vector3.Lerp(start, end, Mathf.Clamp01(1f - remaining / dist));
+            remaining -= TrailConfig.SimulationSpeed * Time.deltaTime;
             yield return null;
         }
 
-        if (instance == null)
-        {
-            yield break;
-        }
-
-        instance.transform.position = EndPoint;
-
-        float duration = TrailConfig != null ? TrailConfig.Duration : 0f;
-        yield return new WaitForSeconds(duration);
+        if (instance == null) yield break;
+        instance.transform.position = end;
+        yield return new WaitForSeconds(TrailConfig != null ? TrailConfig.Duration : 0f);
         yield return null;
-
-        if (instance == null)
-        {
-            yield break;
-        }
+        if (instance == null) yield break;
 
         instance.emitting = false;
         instance.gameObject.SetActive(false);
-
-        if (ownerPool == TrailPool && TrailPool != null)
-        {
-            ownerPool.Release(instance);
-        }
-        else
-        {
-            DestroyUnityObject(instance.gameObject);
-        }
+        if (ownerPool == TrailPool && TrailPool != null) ownerPool.Release(instance);
+        else DestroyObj(instance.gameObject);
     }
 
     private TrailRenderer CreateTrail()
     {
-        GameObject instance = new GameObject("Bullet Trail");
-        TrailRenderer trail = instance.AddComponent<TrailRenderer>();
+        TrailRenderer trail = new GameObject("Bullet Trail").AddComponent<TrailRenderer>();
         trail.colorGradient = TrailConfig.Color;
         trail.material = TrailConfig.Material;
         trail.widthCurve = TrailConfig.WidthCurve;
         trail.time = TrailConfig.Duration;
         trail.minVertexDistance = TrailConfig.MinVertexDistance;
-
         trail.emitting = false;
         trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
         return trail;
     }
 
-    private void DestroyTrail(TrailRenderer trail)
+    private static void DestroyObj(Object obj)
     {
-        if (trail != null)
-        {
-            DestroyUnityObject(trail.gameObject);
-        }
-    }
-
-    private static void DestroyUnityObject(Object obj)
-    {
-        if (obj == null)
-        {
-            return;
-        }
-
-        if (Application.isPlaying)
-        {
-            Destroy(obj);
-        }
-        else
-        {
-            DestroyImmediate(obj);
-        }
+        if (obj == null) return;
+        if (Application.isPlaying) Destroy(obj);
+        else DestroyImmediate(obj);
     }
 }

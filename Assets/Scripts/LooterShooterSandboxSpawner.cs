@@ -4,225 +4,80 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>
-/// Populates a shooting-range set of targets, runtime NavMesh enemies, and world weapon pickups
-/// when a scene does not already contain placed <see cref="TargetDummy"/> or <see cref="EnemyAI"/> objects.
+/// Spawns demo targets, NavMesh enemies, and pickups in scenes without placed encounters or targets.
 /// </summary>
 public class LooterShooterSandboxSpawner : MonoBehaviour
 {
-    [SerializeField]
-    private PlayerGunSelector GunSelector;
+    [SerializeField] private PlayerGunSelector GunSelector;
 
     private void Start()
     {
-        if (GunSelector == null)
+        if (GunSelector == null) TryGetComponent(out GunSelector);
+        if (GunSelector == null || FindAnyObjectByType<TargetDummy>() != null || FindAnyObjectByType<EnemyAI>() != null || FindAnyObjectByType<StrikeEncounter>() != null) return;
+
+        if (NavMesh.CalculateTriangulation().vertices.Length == 0)
         {
-            TryGetComponent(out GunSelector);
+            NavMeshSurface surface = new GameObject("RuntimeNavMeshSurface").AddComponent<NavMeshSurface>();
+            surface.collectObjects = CollectObjects.All;
+            surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+            surface.layerMask = 1;
+            surface.BuildNavMesh();
         }
 
-        if (GunSelector == null)
-        {
-            return;
-        }
+        GunScriptableObject[] pool = BuildPool();
+        Vector3 fwd = new Vector3(transform.forward.x, 0f, transform.forward.z).normalized;
+        if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+        Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
 
-        if (FindAnyObjectByType<TargetDummy>() != null || FindAnyObjectByType<EnemyAI>() != null)
-        {
-            return;
-        }
+        SpawnTarget(transform.position + fwd * 9f - right * 4.5f, 75f, pool);
+        SpawnTarget(transform.position + fwd * 10.5f + right * 4.5f, 100f, pool);
 
-        GunScriptableObject[] lootPool = BuildLootPool();
-        EnsureRuntimeNavMesh();
-        SpawnDemoTargets(lootPool);
-        SpawnDemoEnemies(lootPool);
-        SpawnDemoPickups(lootPool);
+        SpawnEnemy(transform.position + fwd * 14f, 100f, pool);
+        SpawnEnemy(transform.position + fwd * 17f - right * 5.5f, 125f, pool);
+        SpawnEnemy(transform.position + fwd * 19f + right * 5.5f, 150f, pool);
+
+        if (pool.Length > 0)
+        {
+            WeaponPickup.SpawnDrop(WeaponInstance.RollLoot(pool[pool.Length - 1], WeaponRarity.Rare), Snap(transform.position + fwd * 3.5f - right * 1.6f));
+            WeaponPickup.SpawnDrop(WeaponInstance.RollLoot(pool[0], WeaponRarity.Legendary), Snap(transform.position + fwd * 3.5f + right * 1.6f));
+        }
     }
 
-    private void EnsureRuntimeNavMesh()
+    private static void SpawnTarget(Vector3 pos, float hp, GunScriptableObject[] pool)
     {
-        NavMeshTriangulation triangulation = NavMesh.CalculateTriangulation();
-        if (triangulation.vertices != null && triangulation.vertices.Length > 0)
-        {
-            return;
-        }
-
-        GameObject navObj = new GameObject("RuntimeNavMeshSurface");
-        NavMeshSurface surface = navObj.AddComponent<NavMeshSurface>();
-        surface.collectObjects = CollectObjects.All;
-        surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
-        surface.layerMask = 1; // Default walkable environment layer
-        surface.BuildNavMesh();
+        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        go.layer = 0;
+        go.transform.position = Snap(pos) + Vector3.up;
+        go.AddComponent<Health>().ResetHealth(hp);
+        go.AddComponent<TargetDummy>().ConfigureLootPool(pool, 1f);
     }
 
-    private void SpawnDemoTargets(GunScriptableObject[] lootPool)
+    private static void SpawnEnemy(Vector3 pos, float hp, GunScriptableObject[] pool)
     {
-        GetHorizontalBasis(out Vector3 forward, out Vector3 right);
-        Vector3 origin = transform.position;
-
-        Vector3[] offsets =
-        {
-            forward * 9f - right * 4.5f,
-            forward * 10.5f + right * 4.5f
-        };
-        float[] healthValues = { 75f, 100f };
-
-        for (int i = 0; i < offsets.Length; i++)
-        {
-            Vector3 worldPos = SnapToGround(origin + offsets[i]) + new Vector3(0f, 1f, 0f);
-            GameObject dummyObj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            dummyObj.name = $"TargetDummy_{i + 1}";
-            dummyObj.layer = 0;
-            dummyObj.transform.position = worldPos;
-            dummyObj.transform.localScale = new Vector3(0.95f, 1f, 0.95f);
-
-            Health health = dummyObj.AddComponent<Health>();
-            health.ResetHealth(healthValues[i]);
-
-            TargetDummy dummy = dummyObj.AddComponent<TargetDummy>();
-            dummy.ConfigureLootPool(lootPool, 1f);
-        }
+        pos = Snap(pos);
+        if (NavMesh.SamplePosition(pos, out NavMeshHit hit, 5f, NavMesh.AllAreas)) pos = hit.position;
+        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        go.layer = 0;
+        go.transform.position = pos + Vector3.up;
+        NavMeshAgent agent = go.AddComponent<NavMeshAgent>();
+        agent.speed = 3.2f;
+        agent.angularSpeed = 360f;
+        agent.baseOffset = 1f;
+        go.AddComponent<Health>().ResetHealth(hp);
+        EnemyAI ai = go.AddComponent<EnemyAI>();
+        ai.SetSpawnPosition(pos);
+        ai.ConfigureLootPool(pool, 1f);
     }
 
-    private void SpawnDemoEnemies(GunScriptableObject[] lootPool)
+    private GunScriptableObject[] BuildPool()
     {
-        GetHorizontalBasis(out Vector3 forward, out Vector3 right);
-        Vector3 origin = transform.position;
-
-        Vector3[] offsets =
-        {
-            forward * 14f,
-            forward * 17f - right * 5.5f,
-            forward * 19f + right * 5.5f
-        };
-        float[] healthValues = { 100f, 125f, 150f };
-
-        for (int i = 0; i < offsets.Length; i++)
-        {
-            Vector3 desired = SnapToGround(origin + offsets[i]);
-            if (NavMesh.SamplePosition(desired, out NavMeshHit navHit, 5f, NavMesh.AllAreas))
-            {
-                desired = navHit.position;
-            }
-
-            GameObject enemyObj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            enemyObj.name = $"EnemyBot_{i + 1}";
-            enemyObj.layer = 0;
-            enemyObj.transform.position = desired + Vector3.up * 1f;
-
-            NavMeshAgent agent = enemyObj.AddComponent<NavMeshAgent>();
-            agent.speed = 3.2f;
-            agent.angularSpeed = 360f;
-            agent.acceleration = 10f;
-            agent.baseOffset = 1f;
-
-            Health health = enemyObj.AddComponent<Health>();
-            health.ResetHealth(healthValues[i]);
-
-            EnemyAI enemy = enemyObj.AddComponent<EnemyAI>();
-            enemy.SetSpawnPosition(desired);
-            enemy.ConfigureLootPool(lootPool, 1f);
-        }
+        List<GunScriptableObject> list = new List<GunScriptableObject>();
+        WeaponCatalog cat = Resources.Load<WeaponCatalog>("WeaponCatalog");
+        if (cat != null) list.AddRange(cat.Weapons);
+        if (list.Count == 0 && GunSelector.StartingGuns != null) list.AddRange(GunSelector.StartingGuns);
+        return list.ToArray();
     }
 
-    private void SpawnDemoPickups(GunScriptableObject[] lootPool)
-    {
-        if (lootPool == null || lootPool.Length == 0)
-        {
-            return;
-        }
-
-        GetHorizontalBasis(out Vector3 forward, out Vector3 right);
-        Vector3 origin = transform.position;
-
-        // Prefer spawning Shotgun and Rifle upfront if available in the catalog
-        List<GunScriptableObject> featured = new List<GunScriptableObject>();
-        AddFirstByType(lootPool, GunType.Shotgun, featured);
-        AddFirstByType(lootPool, GunType.Rifle, featured);
-
-        if (featured.Count == 0)
-        {
-            featured.AddRange(lootPool);
-        }
-
-        WeaponRarity[] demoRarities = { WeaponRarity.Rare, WeaponRarity.Legendary };
-        Vector3[] offsets =
-        {
-            forward * 3.5f - right * 1.6f,
-            forward * 3.5f + right * 1.6f
-        };
-
-        int count = Mathf.Min(offsets.Length, featured.Count);
-        for (int i = 0; i < count; i++)
-        {
-            Vector3 dropPos = SnapToGround(origin + offsets[i]);
-            WeaponInstance loot = WeaponInstance.RollLoot(featured[i], demoRarities[i % demoRarities.Length]);
-            WeaponPickup.SpawnDrop(loot, dropPos);
-        }
-    }
-
-    private GunScriptableObject[] BuildLootPool()
-    {
-        List<GunScriptableObject> pool = new List<GunScriptableObject>();
-        HashSet<GunScriptableObject> seen = new HashSet<GunScriptableObject>();
-
-        WeaponCatalog catalog = Resources.Load<WeaponCatalog>("WeaponCatalog");
-        if (catalog != null && catalog.Weapons != null)
-        {
-            for (int i = 0; i < catalog.Weapons.Count; i++)
-            {
-                GunScriptableObject g = catalog.Weapons[i];
-                if (g != null && seen.Add(g))
-                {
-                    pool.Add(g);
-                }
-            }
-        }
-
-        IReadOnlyList<GunScriptableObject> starting = GunSelector.StartingGuns;
-        if (starting != null)
-        {
-            for (int i = 0; i < starting.Count; i++)
-            {
-                GunScriptableObject g = starting[i];
-                if (g != null && seen.Add(g))
-                {
-                    pool.Add(g);
-                }
-            }
-        }
-
-        return pool.ToArray();
-    }
-
-    private static void AddFirstByType(GunScriptableObject[] pool, GunType type, List<GunScriptableObject> dest)
-    {
-        for (int i = 0; i < pool.Length; i++)
-        {
-            if (pool[i] != null && pool[i].Type == type)
-            {
-                dest.Add(pool[i]);
-                return;
-            }
-        }
-    }
-
-    private void GetHorizontalBasis(out Vector3 forward, out Vector3 right)
-    {
-        forward = new Vector3(transform.forward.x, 0f, transform.forward.z).normalized;
-        if (forward.sqrMagnitude < 0.01f)
-        {
-            forward = Vector3.forward;
-        }
-
-        right = Vector3.Cross(Vector3.up, forward).normalized;
-    }
-
-    private static Vector3 SnapToGround(Vector3 position)
-    {
-        Vector3 rayStart = position + Vector3.up * 4f;
-        if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit hit, 20f, 1, QueryTriggerInteraction.Ignore))
-        {
-            return hit.point;
-        }
-
-        return position;
-    }
+    private static Vector3 Snap(Vector3 pos) =>
+        Physics.Raycast(pos + Vector3.up * 4f, Vector3.down, out RaycastHit hit, 20f, 1, QueryTriggerInteraction.Ignore) ? hit.point : pos;
 }

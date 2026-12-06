@@ -1,39 +1,22 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.UI;
 
 /// <summary>
-/// Damageable combat target with hit flash, world-space health bar, optional loot drop, and respawn.
+/// Damageable target dummy with hit flash, damage popups, optional loot drop, and respawn.
 /// </summary>
 [RequireComponent(typeof(Health))]
 public class TargetDummy : MonoBehaviour
 {
-    [Header("Feedback")]
-    [SerializeField]
-    private Color BaseColor = new Color(0.82f, 0.25f, 0.22f, 1f);
-    [SerializeField]
-    private Color HitFlashColor = Color.white;
-    [SerializeField]
-    private float HitFlashDuration = 0.08f;
-
-    [Header("Respawn & Loot")]
-    [SerializeField]
-    private bool AutoRespawn = true;
-    [SerializeField, Min(0.2f)]
-    private float RespawnDelay = 3f;
-    [SerializeField, Range(0f, 1f)]
-    private float DropChance = 1f;
-    [SerializeField]
-    private GunScriptableObject[] LootPool;
+    [SerializeField] private Color BaseColor = new Color(0.82f, 0.25f, 0.22f);
+    [SerializeField] private bool AutoRespawn = true;
+    [SerializeField, Min(0.2f)] private float RespawnDelay = 3f;
+    [SerializeField, Range(0f, 1f)] private float DropChance = 1f;
+    [SerializeField] private GunScriptableObject[] LootPool;
 
     private Health health;
     private Renderer[] renderers;
     private Collider[] colliders;
-    private Image healthFillImage;
-    private Transform healthBarCanvasTransform;
-    private Coroutine flashCoroutine;
-    private Coroutine respawnCoroutine;
-    private static Sprite cachedSolidSprite;
+    private static Texture2D barTex;
 
     private void Awake()
     {
@@ -41,17 +24,14 @@ public class TargetDummy : MonoBehaviour
         renderers = GetComponentsInChildren<Renderer>(true);
         colliders = GetComponentsInChildren<Collider>(true);
         SetRendererColor(BaseColor);
-        BuildHealthBar();
     }
 
     private void OnEnable()
     {
         if (health != null)
         {
-            health.OnHealthChanged += HandleHealthChanged;
             health.OnDamaged += HandleDamaged;
             health.OnDied += HandleDied;
-            HandleHealthChanged(health.CurrentHealth, health.MaxHealth);
         }
     }
 
@@ -59,19 +39,22 @@ public class TargetDummy : MonoBehaviour
     {
         if (health != null)
         {
-            health.OnHealthChanged -= HandleHealthChanged;
             health.OnDamaged -= HandleDamaged;
             health.OnDied -= HandleDied;
         }
     }
 
-    private void LateUpdate()
+    private void OnGUI()
     {
-        if (healthBarCanvasTransform != null && Camera.main != null)
-        {
-            healthBarCanvasTransform.rotation = Quaternion.LookRotation(
-                healthBarCanvasTransform.position - Camera.main.transform.position);
-        }
+        if (health == null || health.IsDead || Camera.main == null) return;
+        Vector3 screen = Camera.main.WorldToScreenPoint(transform.position + Vector3.up * 1.45f);
+        if (screen.z <= 0f || screen.z > 35f) return;
+
+        float x = screen.x - 35f;
+        float y = Screen.height - screen.y - 6f;
+        DrawBar(new Rect(x, y, 70f, 8f), new Color(0f, 0f, 0f, 0.75f));
+        float pct = health.MaxHealth > 0f ? Mathf.Clamp01(health.CurrentHealth / health.MaxHealth) : 0f;
+        DrawBar(new Rect(x + 1f, y + 1f, 68f * pct, 6f), new Color(0.9f, 0.24f, 0.2f));
     }
 
     public void ConfigureLootPool(GunScriptableObject[] lootPool, float dropChance = 1f)
@@ -80,175 +63,60 @@ public class TargetDummy : MonoBehaviour
         DropChance = Mathf.Clamp01(dropChance);
     }
 
-    private void HandleHealthChanged(float current, float max)
-    {
-        if (healthFillImage != null)
-        {
-            healthFillImage.fillAmount = max > 0f ? Mathf.Clamp01(current / max) : 0f;
-        }
-    }
-
-    private void HandleDamaged(float amount, Vector3 hitPoint, Vector3 hitDirection)
+    private void HandleDamaged(float amount, Vector3 hitPoint, Vector3 hitDir)
     {
         DamageNumberPopup.Spawn(hitPoint, amount, health != null && health.IsDead);
-
-        if (flashCoroutine != null)
-        {
-            StopCoroutine(flashCoroutine);
-        }
-
-        flashCoroutine = StartCoroutine(FlashRoutine());
+        StartCoroutine(FlashRoutine());
     }
 
     private void HandleDied()
     {
-        TryDropLoot();
-        SetTargetVisible(false);
-
-        if (AutoRespawn)
+        if (LootPool != null && LootPool.Length > 0 && Random.value <= DropChance)
         {
-            if (respawnCoroutine != null)
-            {
-                StopCoroutine(respawnCoroutine);
-            }
+            GunScriptableObject chosen = LootPool[Random.Range(0, LootPool.Length)];
+            if (chosen != null) WeaponPickup.SpawnDrop(WeaponInstance.RollLoot(chosen), transform.position);
+        }
 
-            respawnCoroutine = StartCoroutine(RespawnRoutine());
-        }
-        else
-        {
-            Destroy(gameObject, 0.05f);
-        }
+        SetVisible(false);
+        if (AutoRespawn) StartCoroutine(RespawnRoutine());
+        else Destroy(gameObject, 0.05f);
     }
 
-    private void TryDropLoot()
-    {
-        if (LootPool == null || LootPool.Length == 0 || Random.value > DropChance)
-        {
-            return;
-        }
-
-        GunScriptableObject chosen = LootPool[Random.Range(0, LootPool.Length)];
-        if (chosen == null)
-        {
-            return;
-        }
-
-        WeaponInstance dropped = WeaponInstance.RollLoot(chosen);
-        Vector3 dropPos = transform.position + new Vector3(Random.Range(-0.4f, 0.4f), 0.1f, Random.Range(-0.4f, 0.4f));
-        WeaponPickup.SpawnDrop(dropped, dropPos);
-    }
-
-    private IEnumerator FlashRoutine()
-    {
-        SetRendererColor(HitFlashColor);
-        yield return new WaitForSeconds(HitFlashDuration);
-        SetRendererColor(BaseColor);
-        flashCoroutine = null;
-    }
+    private IEnumerator FlashRoutine() { SetRendererColor(Color.white); yield return new WaitForSeconds(0.08f); SetRendererColor(BaseColor); }
 
     private IEnumerator RespawnRoutine()
     {
         yield return new WaitForSeconds(RespawnDelay);
         health.ResetHealth();
         SetRendererColor(BaseColor);
-        SetTargetVisible(true);
-        respawnCoroutine = null;
+        SetVisible(true);
     }
 
-    private void SetTargetVisible(bool visible)
+    private void SetVisible(bool visible)
     {
-        for (int i = 0; i < renderers.Length; i++)
-        {
-            if (renderers[i] != null)
-            {
-                renderers[i].enabled = visible;
-            }
-        }
-
-        for (int i = 0; i < colliders.Length; i++)
-        {
-            if (colliders[i] != null)
-            {
-                colliders[i].enabled = visible;
-            }
-        }
-
-        if (healthBarCanvasTransform != null)
-        {
-            healthBarCanvasTransform.gameObject.SetActive(visible);
-        }
+        foreach (Renderer r in renderers) if (r != null) r.enabled = visible;
+        foreach (Collider c in colliders) if (c != null) c.enabled = visible;
     }
 
     private void SetRendererColor(Color color)
     {
-        if (renderers == null)
-        {
-            return;
-        }
-
         MaterialPropertyBlock block = new MaterialPropertyBlock();
-        for (int i = 0; i < renderers.Length; i++)
+        foreach (Renderer r in renderers)
         {
-            if (renderers[i] == null)
-            {
-                continue;
-            }
-
-            renderers[i].GetPropertyBlock(block);
+            if (r == null) continue;
+            r.GetPropertyBlock(block);
             block.SetColor("_Color", color);
             block.SetColor("_BaseColor", color);
-            renderers[i].SetPropertyBlock(block);
+            r.SetPropertyBlock(block);
         }
     }
 
-    private void BuildHealthBar()
+    private static void DrawBar(Rect rect, Color color)
     {
-        GameObject canvasObj = new GameObject("HealthBarCanvas");
-        canvasObj.transform.SetParent(transform, false);
-        canvasObj.transform.localPosition = new Vector3(0f, 1.45f, 0f);
-        canvasObj.transform.localScale = new Vector3(0.01f, 0.01f, 0.01f);
-        healthBarCanvasTransform = canvasObj.transform;
-
-        Canvas canvas = canvasObj.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.WorldSpace;
-        RectTransform canvasRect = canvasObj.GetComponent<RectTransform>();
-        canvasRect.sizeDelta = new Vector2(140f, 22f);
-
-        GameObject bgObj = new GameObject("Background");
-        bgObj.transform.SetParent(canvasObj.transform, false);
-        Image bg = bgObj.AddComponent<Image>();
-        bg.color = new Color(0f, 0f, 0f, 0.75f);
-        RectTransform bgRect = bgObj.GetComponent<RectTransform>();
-        bgRect.anchorMin = Vector2.zero;
-        bgRect.anchorMax = Vector2.one;
-        bgRect.offsetMin = Vector2.zero;
-        bgRect.offsetMax = Vector2.zero;
-
-        GameObject fillObj = new GameObject("Fill");
-        fillObj.transform.SetParent(bgObj.transform, false);
-        healthFillImage = fillObj.AddComponent<Image>();
-        healthFillImage.color = new Color(0.90f, 0.24f, 0.20f, 1f);
-        healthFillImage.type = Image.Type.Filled;
-        healthFillImage.fillMethod = Image.FillMethod.Horizontal;
-        healthFillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
-        healthFillImage.sprite = CreateSolidSprite();
-        RectTransform fillRect = fillObj.GetComponent<RectTransform>();
-        fillRect.anchorMin = Vector2.zero;
-        fillRect.anchorMax = Vector2.one;
-        fillRect.offsetMin = new Vector2(3f, 3f);
-        fillRect.offsetMax = new Vector2(-3f, -3f);
-    }
-
-    private static Sprite CreateSolidSprite()
-    {
-        if (cachedSolidSprite == null)
-        {
-            Texture2D tex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-            tex.SetPixel(0, 0, Color.white);
-            tex.Apply();
-            cachedSolidSprite = Sprite.Create(tex, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f));
-        }
-
-        return cachedSolidSprite;
+        if (barTex == null) { barTex = new Texture2D(1, 1); barTex.SetPixel(0, 0, Color.white); barTex.Apply(); }
+        Color prev = GUI.color;
+        GUI.color = color;
+        GUI.DrawTexture(rect, barTex);
+        GUI.color = prev;
     }
 }
