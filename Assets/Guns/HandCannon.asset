@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: HandCannon
   m_EditorClassIdentifier: Assembly-CSharp::GunScriptableObject
   Type: 0
-  Name: 
-  ModelPrefab: {fileID: 0}
-  SpawnPoint: {x: 0, y: 0, z: 0}
-  SpawnRotation: {x: 0, y: 0, z: 0}
-  ShootConfig: {fileID: 0}
-  TrailConfig: {fileID: 0}
+  Name: Sting
+  ModelPrefab: {fileID: 5935868096565875731, guid: 6840a2e67c48ee649aaa48168a25f5da, type: 3}
+  SpawnPoint: {x: 0, y: -0.35, z: 1.05}
+  SpawnRotation: {x: 0, y: 180, z: 0}
+  ShootConfig: {fileID: 11400000, guid: e00f00cc3d462ce46a1d605af12ce30f, type: 2}
+  TrailConfig: {fileID: 11400000, guid: b12a5d9c3ad26b74e954b7f05c64cb15, type: 2}

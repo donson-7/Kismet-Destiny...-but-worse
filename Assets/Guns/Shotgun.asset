@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c73c56e3fed68ea41a2a7051ce22aa46, type: 3}
+  m_Name: Shotgun
+  m_EditorClassIdentifier: Assembly-CSharp::GunScriptableObject
+  Type: 1
+  Name: Scattershot
+  ModelPrefab: {fileID: 3265995760276206187, guid: 327771993fa91d0489ede0aec2815d1f, type: 3}
+  SpawnPoint: {x: 0, y: -0.42, z: 1}
+  SpawnRotation: {x: 0, y: 180, z: 0}
+  ShootConfig: {fileID: 11400000, guid: 2930be37c2378f14881d48e3b7d1eca7, type: 2}
+  TrailConfig: {fileID: 11400000, guid: ee461aa0549792b4386d013b45ef59ac, type: 2}

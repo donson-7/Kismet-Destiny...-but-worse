@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c73c56e3fed68ea41a2a7051ce22aa46, type: 3}
   m_Name: Rifle
   m_EditorClassIdentifier: Assembly-CSharp::GunScriptableObject
-  Type: 0
-  Name: 
-  ModelPrefab: {fileID: 0}
-  SpawnPoint: {x: 0, y: 0, z: 0}
-  SpawnRotation: {x: 0, y: 0, z: 0}
-  ShootConfig: {fileID: 0}
-  TrailConfig: {fileID: 0}
+  Type: 2
+  Name: Streamer
+  ModelPrefab: {fileID: 9212137075394947116, guid: d1d2be75d25886c498e88a01c06ae613, type: 3}
+  SpawnPoint: {x: 0, y: -0.45, z: 1}
+  SpawnRotation: {x: 0, y: 180, z: 0}
+  ShootConfig: {fileID: 11400000, guid: 3067c1ee3dbb0744d8bd1b39895fa36d, type: 2}
+  TrailConfig: {fileID: 11400000, guid: 1b54446d777f2cb4fbbaf4429d12880a, type: 2}
