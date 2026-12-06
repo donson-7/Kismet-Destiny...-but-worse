@@ -1,8 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// Floating damage number rendered above a hit point and faded out over time.
-/// </summary>
 public class DamageNumberPopup : MonoBehaviour
 {
     private const float Lifetime = 0.7f;
@@ -31,10 +28,8 @@ public class DamageNumberPopup : MonoBehaviour
     private void OnGUI()
     {
         Camera cam = Camera.main;
-        if (cam == null) return;
 
         Vector3 screen = cam.WorldToScreenPoint(transform.position);
-        if (screen.z <= 0f) return;
 
         Color c = color;
         c.a = 1f - Mathf.Clamp01(elapsed / Lifetime);
