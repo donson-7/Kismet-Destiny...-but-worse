@@ -28,7 +28,6 @@ public class PlayerAction : MonoBehaviour
 
     public bool IsCombatInputEnabled { get; set; } = true;
     public IInteractable FocusedInteractable { get; private set; }
-    public WeaponPickup FocusedPickup => FocusedInteractable as WeaponPickup;
 
     // Update is called once per frame
     void Update()

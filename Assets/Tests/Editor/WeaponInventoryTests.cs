@@ -209,9 +209,7 @@ public class WeaponInventoryTests
         SetPrivateField(selector, "Guns", new List<GunScriptableObject> { handCannon, rifle });
         SetPrivateField(selector, "EquippedSlotCount", 3);
         SetPrivateField(selector, "EnableCanvasHUD", false);
-        SetPrivateField(selector, "EnableWeaponFeedback", false);
         SetPrivateField(selector, "EnablePlayerHealth", false);
-        SetPrivateField(selector, "SpawnSandboxTargetsAndPickups", false);
 
         InvokePrivateMethod(selector, "Start");
 
@@ -283,7 +281,11 @@ public class WeaponInventoryTests
         Assert.AreEqual(60f, health.CurrentHealth, 0.01f);
         Assert.AreEqual(60f, lastReported, 0.01f);
 
-        health.TakeDamage(75f, Vector3.zero, Vector3.forward);
+        health.Heal(25f);
+        Assert.AreEqual(85f, health.CurrentHealth, 0.01f);
+        Assert.AreEqual(85f, lastReported, 0.01f);
+
+        health.TakeDamage(100f, Vector3.zero, Vector3.forward);
         Assert.IsTrue(health.IsDead);
         Assert.IsTrue(died);
         Assert.AreEqual(0f, health.CurrentHealth, 0.01f);
@@ -304,9 +306,7 @@ public class WeaponInventoryTests
         SetPrivateField(selector, "GunParent", gunParentObj.transform);
         SetPrivateField(selector, "EquippedSlotCount", 2);
         SetPrivateField(selector, "EnableCanvasHUD", false);
-        SetPrivateField(selector, "EnableWeaponFeedback", false);
         SetPrivateField(selector, "EnablePlayerHealth", false);
-        SetPrivateField(selector, "SpawnSandboxTargetsAndPickups", false);
         InvokePrivateMethod(selector, "Start");
 
         WeaponInstance loot = WeaponInstance.RollLoot(rifle, WeaponRarity.Epic);
@@ -328,21 +328,35 @@ public class WeaponInventoryTests
     }
 
     [Test]
-    public void GunScriptableObject_PreservesMultiPelletAndRecoilConfigOnClone()
+    public void GunScriptableObject_PreservesMultiPelletConfigOnClone()
     {
         GunScriptableObject shotgun = CreateTestGun("Scattershot", GunType.Shotgun);
         shotgun.ShootConfig.PelletsPerShot = 8;
-        shotgun.ShootConfig.RecoilKick = 4.5f;
         shotgun.ShootConfig.BaseDamage = 12f;
 
         WeaponInstance instance = WeaponInstance.RollLoot(shotgun, WeaponRarity.Rare);
         GunScriptableObject runtime = instance.GetOrCreateRuntimeGun();
 
         Assert.AreEqual(8, runtime.ShootConfig.PelletsPerShot);
-        Assert.AreEqual(4.5f, runtime.ShootConfig.RecoilKick, 0.01f);
         Assert.GreaterOrEqual(runtime.ShootConfig.BaseDamage, 15f);
 
         instance.ReleaseRuntimeResources();
+    }
+
+    [Test]
+    public void ShootConfig_DamageFalloffScalesDamageByDistance()
+    {
+        ShootConfig config = Track(ScriptableObject.CreateInstance<ShootConfig>());
+        config.BaseDamage = 100f;
+        config.FalloffStartDistance = 10f;
+        config.FalloffEndDistance = 30f;
+        config.MinFalloffMultiplier = 0.3f;
+
+        Assert.AreEqual(100f, config.GetDamageAtDistance(5f), 0.01f);
+        Assert.AreEqual(100f, config.GetDamageAtDistance(10f), 0.01f);
+        Assert.AreEqual(65f, config.GetDamageAtDistance(20f), 0.01f);
+        Assert.AreEqual(30f, config.GetDamageAtDistance(30f), 0.01f);
+        Assert.AreEqual(30f, config.GetDamageAtDistance(60f), 0.01f);
     }
 
     private GunScriptableObject CreateTestGun(string gunName, GunType gunType)

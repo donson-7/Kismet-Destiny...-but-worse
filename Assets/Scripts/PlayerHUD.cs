@@ -22,6 +22,7 @@ public class PlayerHUD : MonoBehaviour
     private Vector2 scrollPos;
 
     private bool isInventoryOpen;
+    private bool hasStrikeEncounters;
     private bool savedCursorLocked = true;
     private bool savedCursorInputForLook = true;
     private float hitmarkerTimer;
@@ -38,6 +39,7 @@ public class PlayerHUD : MonoBehaviour
         pixelTex = new Texture2D(1, 1);
         pixelTex.SetPixel(0, 0, Color.white);
         pixelTex.Apply();
+        hasStrikeEncounters = FindAnyObjectByType<StrikeEncounter>() != null;
     }
 
     private void OnEnable()
@@ -166,13 +168,13 @@ public class PlayerHUD : MonoBehaviour
             DrawRect(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.15f, 0.02f, 0.02f, 0.65f));
             GUIStyle style = new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             GUI.Label(new Rect(0f, Screen.height * 0.4f, Screen.width, 80f),
-                $"YOU DIED\nRespawning in {playerHealthController.RespawnCountdown:0.0}s...", style);
+                $"YOU DIED\nResetting in {playerHealthController.RespawnCountdown:0.0}s...", style);
         }
     }
 
     private void DrawObjectiveBanner()
     {
-        if (StrikeEncounter.ActiveEncounter == null && FindAnyObjectByType<StrikeEncounter>() == null) return;
+        if (!hasStrikeEncounters) return;
         GUI.Box(new Rect(Screen.width * 0.5f - 260f, 14f, 520f, 30f), StrikeEncounter.CurrentObjectiveText);
     }
 
@@ -293,28 +295,7 @@ public class PlayerHUD : MonoBehaviour
             GUILayout.EndHorizontal();
         }
         GUILayout.EndScrollView();
-
-        DrawRollFooter();
         GUILayout.EndArea();
-    }
-
-    private void DrawRollFooter()
-    {
-        WeaponCatalog catalog = Resources.Load<WeaponCatalog>("WeaponCatalog");
-        IReadOnlyList<GunScriptableObject> list = catalog != null && catalog.Weapons.Count > 0 ? catalog.Weapons : GunSelector.StartingGuns;
-        if (list == null || list.Count == 0) return;
-
-        GUILayout.BeginHorizontal();
-        GUILayout.Label("Roll Loot:", GUILayout.Width(70f));
-        HashSet<GunScriptableObject> seen = new HashSet<GunScriptableObject>();
-        for (int i = 0; i < list.Count; i++)
-        {
-            if (list[i] != null && seen.Add(list[i]) && GUILayout.Button($"+ {list[i].Name}"))
-            {
-                GunSelector.PickupWeapon(WeaponInstance.RollLoot(list[i]));
-            }
-        }
-        GUILayout.EndHorizontal();
     }
 
     private void DrawRect(Rect rect, Color color)

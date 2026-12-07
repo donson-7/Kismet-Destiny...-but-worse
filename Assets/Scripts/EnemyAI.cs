@@ -10,17 +10,15 @@ using UnityEngine.AI;
 public class EnemyAI : MonoBehaviour
 {
     [Header("Combat & Movement")]
-    [SerializeField, Min(1f)] private float DetectionRange = 22f;
-    [SerializeField, Min(1f)] private float AttackRange = 11f;
+    [SerializeField, Min(1f)] private float DetectionRange = 50f;
+    [SerializeField, Min(1f)] private float AttackRange = 15f;
     [SerializeField, Min(0.2f)] private float AttackInterval = 1.35f;
     [SerializeField, Min(1f)] private float AttackDamage = 12f;
     [SerializeField, Min(0f)] private float AimInaccuracy = 0.06f;
     [SerializeField, Min(1f)] private float PatrolRadius = 7f;
 
-    [Header("Visuals & Respawn")]
+    [Header("Visuals & Loot")]
     [SerializeField] private Color BaseColor = new Color(0.22f, 0.36f, 0.78f);
-    [SerializeField] private bool AutoRespawn = true;
-    [SerializeField, Min(0.5f)] private float RespawnDelay = 6f;
     [SerializeField, Range(0f, 1f)] private float DropChance = 1f;
     [SerializeField] private GunScriptableObject[] LootPool;
 
@@ -33,6 +31,7 @@ public class EnemyAI : MonoBehaviour
     private Vector3 spawnPosition;
     private float nextAttackTime;
     private float patrolTimer;
+    private bool isAggroed;
     private static Texture2D barTex;
 
     private void Awake()
@@ -42,7 +41,7 @@ public class EnemyAI : MonoBehaviour
         renderers = GetComponentsInChildren<Renderer>(true);
         colliders = GetComponentsInChildren<Collider>(true);
         spawnPosition = transform.position;
-        agent.stoppingDistance = Mathf.Max(1.5f, AttackRange * 0.75f);
+        agent.stoppingDistance = 4f;
         SetRendererColor(BaseColor);
     }
 
@@ -72,7 +71,7 @@ public class EnemyAI : MonoBehaviour
         if (playerTransform != null && playerHealth != null && !playerHealth.IsDead)
         {
             float dist = Vector3.Distance(transform.position, playerTransform.position);
-            if (dist <= DetectionRange)
+            if (isAggroed || dist <= DetectionRange)
             {
                 if (dist <= AttackRange && HasLineOfSight())
                 {
@@ -111,16 +110,16 @@ public class EnemyAI : MonoBehaviour
         DropChance = Mathf.Clamp01(dropChance);
     }
 
-    public void ConfigureStats(float moveSpeed, float attackDamage, Color baseColor, bool autoRespawn)
+    public void ConfigureStats(float moveSpeed, float attackDamage, Color baseColor)
     {
         if (agent != null) agent.speed = Mathf.Max(0.5f, moveSpeed);
         AttackDamage = Mathf.Max(1f, attackDamage);
         BaseColor = baseColor;
-        AutoRespawn = autoRespawn;
         SetRendererColor(BaseColor);
     }
 
     public void SetSpawnPosition(Vector3 position) => spawnPosition = position;
+    public void ForceAggro() => isAggroed = true;
 
     private void ResolvePlayer()
     {
@@ -192,6 +191,7 @@ public class EnemyAI : MonoBehaviour
 
     private void HandleDamaged(float amount, Vector3 hitPoint, Vector3 hitDir)
     {
+        isAggroed = true;
         DamageNumberPopup.Spawn(hitPoint, amount, health != null && health.IsDead);
         StartCoroutine(FlashRoutine());
     }
@@ -210,21 +210,10 @@ public class EnemyAI : MonoBehaviour
         }
 
         SetActiveState(false);
-        if (AutoRespawn) StartCoroutine(RespawnRoutine());
-        else Destroy(gameObject, 0.1f);
+        Destroy(gameObject, 0.1f);
     }
 
     private IEnumerator FlashRoutine() { SetRendererColor(Color.white); yield return new WaitForSeconds(0.08f); SetRendererColor(BaseColor); }
-
-    private IEnumerator RespawnRoutine()
-    {
-        yield return new WaitForSeconds(RespawnDelay);
-        agent.enabled = true;
-        if (NavMesh.SamplePosition(spawnPosition, out NavMeshHit hit, 4f, NavMesh.AllAreas)) agent.Warp(hit.position);
-        health.ResetHealth();
-        SetRendererColor(BaseColor);
-        SetActiveState(true);
-    }
 
     private IEnumerator ShowTracer(Vector3 start, Vector3 end)
     {

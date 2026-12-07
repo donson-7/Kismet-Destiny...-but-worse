@@ -21,11 +21,11 @@ public class GunScriptableObject : ScriptableObject
     private float LastShootTime;
     private ParticleSystem ShootSystem;
     private ObjectPool<TrailRenderer> TrailPool;
+    private AudioSource audioSource;
 
     private int currentAmmo = -1;
     private bool isReloading;
     private float reloadProgress;
-    private float lastDryFireTime;
     private Coroutine reloadCoroutine;
 
     public bool IsSpawned => Model != null;
@@ -35,19 +35,13 @@ public class GunScriptableObject : ScriptableObject
     public bool IsReloading => isReloading;
     public float ReloadProgress => reloadProgress;
 
-    public event Action<int, int> OnAmmoChanged;
-    public event Action<bool, float> OnReloadStateChanged;
     public event Action<RaycastHit, float> OnTargetHit;
-    public event Action OnFired;
-    public event Action OnDryFire;
 
     public void InitializeAmmo()
     {
         currentAmmo = MaxAmmo;
         isReloading = false;
         reloadProgress = 0f;
-        OnAmmoChanged?.Invoke(currentAmmo, MaxAmmo);
-        OnReloadStateChanged?.Invoke(false, 0f);
     }
 
     public void Spawn(Transform Parent, MonoBehaviour ActiveMonoBehaviour)
@@ -61,6 +55,8 @@ public class GunScriptableObject : ScriptableObject
         if (Model != null) Despawn();
 
         this.ActiveMonoBehaviour = ActiveMonoBehaviour;
+        if (!ActiveMonoBehaviour.TryGetComponent(out audioSource)) audioSource = ActiveMonoBehaviour.gameObject.AddComponent<AudioSource>();
+        audioSource.spatialBlend = 0f;
         LastShootTime = 0f;
         TrailPool = new ObjectPool<TrailRenderer>(CreateTrail, actionOnDestroy: t => { if (t != null) DestroyObj(t.gameObject); });
         if (currentAmmo < 0) InitializeAmmo();
@@ -94,6 +90,7 @@ public class GunScriptableObject : ScriptableObject
     public bool StartReload()
     {
         if (ActiveMonoBehaviour == null || ShootConfig == null || isReloading || CurrentAmmo >= MaxAmmo) return false;
+        PlayClip(ShootConfig.ReloadClip);
         reloadCoroutine = ActiveMonoBehaviour.StartCoroutine(ReloadRoutine());
         return true;
     }
@@ -105,7 +102,6 @@ public class GunScriptableObject : ScriptableObject
         if (!isReloading && reloadProgress <= 0f) return;
         isReloading = false;
         reloadProgress = 0f;
-        OnReloadStateChanged?.Invoke(false, 0f);
     }
 
     public void Shoot()
@@ -116,7 +112,7 @@ public class GunScriptableObject : ScriptableObject
 
         if (currentAmmo <= 0)
         {
-            if (Time.time > lastDryFireTime + 0.25f) { lastDryFireTime = Time.time; OnDryFire?.Invoke(); }
+            PlayClip(ShootConfig.EmptyClip);
             StartReload();
             return;
         }
@@ -125,9 +121,8 @@ public class GunScriptableObject : ScriptableObject
 
         LastShootTime = Time.time;
         currentAmmo = Mathf.Max(0, currentAmmo - 1);
-        OnAmmoChanged?.Invoke(currentAmmo, MaxAmmo);
         ShootSystem.Play();
-        OnFired?.Invoke();
+        PlayClip(ShootConfig.FireClip);
 
         int pellets = Mathf.Max(1, ShootConfig.PelletsPerShot);
         for (int i = 0; i < pellets; i++)
@@ -145,8 +140,9 @@ public class GunScriptableObject : ScriptableObject
                 IDamageable target = hit.collider != null ? hit.collider.GetComponentInParent<IDamageable>() : null;
                 if (target != null && !target.IsDead)
                 {
-                    target.TakeDamage(Mathf.Max(0f, ShootConfig.BaseDamage), hit.point, dir);
-                    OnTargetHit?.Invoke(hit, ShootConfig.BaseDamage);
+                    float damage = ShootConfig.GetDamageAtDistance(hit.distance);
+                    target.TakeDamage(damage, hit.point, dir);
+                    OnTargetHit?.Invoke(hit, damage);
                 }
             }
 
@@ -154,17 +150,17 @@ public class GunScriptableObject : ScriptableObject
         }
     }
 
+    private void PlayClip(AudioClip clip) { if (audioSource != null && clip != null) audioSource.PlayOneShot(clip); }
+
     private IEnumerator ReloadRoutine()
     {
         isReloading = true;
         reloadProgress = 0f;
-        OnReloadStateChanged?.Invoke(true, 0f);
 
         float duration = Mathf.Max(0.1f, ShootConfig.ReloadDuration);
         for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
         {
             reloadProgress = Mathf.Clamp01(elapsed / duration);
-            OnReloadStateChanged?.Invoke(true, reloadProgress);
             yield return null;
         }
 
@@ -172,8 +168,6 @@ public class GunScriptableObject : ScriptableObject
         isReloading = false;
         reloadProgress = 0f;
         reloadCoroutine = null;
-        OnAmmoChanged?.Invoke(currentAmmo, MaxAmmo);
-        OnReloadStateChanged?.Invoke(false, 0f);
     }
 
     private IEnumerator PlayTrail(Vector3 start, Vector3 end)

@@ -1,47 +1,36 @@
 using System.Collections;
 using StarterAssets;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
-/// <summary>
-/// Manages player health, respawn countdown, and safeCharacterController teleportation on death.
-/// </summary>
 [RequireComponent(typeof(Health))]
 public class PlayerHealthController : MonoBehaviour
 {
-    [SerializeField, Min(0.5f)]
-    private float RespawnDelay = 2.5f;
+    [SerializeField, Min(0.2f)] private float ResetDelay = 2.0f;
+    [SerializeField, Min(0f)] private float RegenDelay = 4.0f;
+    [SerializeField, Min(0f)] private float RegenRate = 10f;
 
     private Health health;
-    private CharacterController characterController;
     private FirstPersonController firstPersonController;
     private PlayerAction playerAction;
+    private Coroutine resetCoroutine;
+    private float lastDamagedTime = float.NegativeInfinity;
 
-    private Vector3 spawnPosition;
-    private Quaternion spawnRotation;
-    private Coroutine respawnCoroutine;
-
-    public Health Health => health;
     public float RespawnCountdown { get; private set; }
     public bool IsRespawning => health != null && health.IsDead;
 
     private void Awake()
     {
         health = GetComponent<Health>();
-        TryGetComponent(out characterController);
         TryGetComponent(out firstPersonController);
         TryGetComponent(out playerAction);
-    }
-
-    private void Start()
-    {
-        spawnPosition = transform.position;
-        spawnRotation = transform.rotation;
     }
 
     private void OnEnable()
     {
         if (health != null)
         {
+            health.OnDamaged += HandlePlayerDamaged;
             health.OnDied += HandlePlayerDied;
         }
     }
@@ -50,62 +39,39 @@ public class PlayerHealthController : MonoBehaviour
     {
         if (health != null)
         {
+            health.OnDamaged -= HandlePlayerDamaged;
             health.OnDied -= HandlePlayerDied;
         }
     }
 
-    private void HandlePlayerDied()
+    private void Update()
     {
-        if (respawnCoroutine != null)
+        if (health == null || health.IsDead || RegenRate <= 0f) return;
+        if (Time.time >= lastDamagedTime + RegenDelay && health.CurrentHealth < health.MaxHealth)
         {
-            StopCoroutine(respawnCoroutine);
+            health.Heal(RegenRate * Time.deltaTime);
         }
-
-        respawnCoroutine = StartCoroutine(RespawnRoutine());
     }
 
-    private IEnumerator RespawnRoutine()
+    private void HandlePlayerDamaged(float _, Vector3 __, Vector3 ___) => lastDamagedTime = Time.time;
+
+    private void HandlePlayerDied()
     {
-        if (playerAction != null)
-        {
-            playerAction.IsCombatInputEnabled = false;
-        }
+        if (resetCoroutine == null) resetCoroutine = StartCoroutine(ResetSceneRoutine());
+    }
 
-        if (firstPersonController != null)
-        {
-            firstPersonController.enabled = false;
-        }
+    private IEnumerator ResetSceneRoutine()
+    {
+        if (playerAction != null) playerAction.IsCombatInputEnabled = false;
+        if (firstPersonController != null) firstPersonController.enabled = false;
 
-        RespawnCountdown = RespawnDelay;
+        RespawnCountdown = ResetDelay;
         while (RespawnCountdown > 0f)
         {
             RespawnCountdown = Mathf.Max(0f, RespawnCountdown - Time.deltaTime);
             yield return null;
         }
 
-        if (characterController != null)
-        {
-            characterController.enabled = false;
-        }
-
-        transform.SetPositionAndRotation(spawnPosition, spawnRotation);
-
-        if (characterController != null)
-        {
-            characterController.enabled = true;
-        }
-
-        if (firstPersonController != null)
-        {
-            firstPersonController.enabled = true;
-        }
-
-        if (playerAction != null)
-        {
-            playerAction.IsCombatInputEnabled = true;
-        }
-
-        health.ResetHealth();
-        respawnCoroutine = null;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 }

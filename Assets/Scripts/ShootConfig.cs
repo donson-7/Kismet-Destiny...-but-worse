@@ -14,11 +14,17 @@ public class ShootConfig : ScriptableObject
     public float ReloadDuration = 1.4f;
     [Min(1)]
     public int PelletsPerShot = 1;
-    [Min(0f)]
-    public float RecoilKick = 1.5f;
+    public float FalloffStartDistance = 15f;
+    public float FalloffEndDistance = 35f;
+    [Range(0.1f, 1f)] public float MinFalloffMultiplier = 0.35f;
 
     [Header("Audio (Optional)")]
     public AudioClip FireClip;
     public AudioClip ReloadClip;
     public AudioClip EmptyClip;
+
+    public float GetDamageAtDistance(float dist) =>
+        FalloffEndDistance <= FalloffStartDistance || dist <= FalloffStartDistance
+            ? Mathf.Max(0f, BaseDamage)
+            : Mathf.Max(0f, BaseDamage * Mathf.Lerp(1f, MinFalloffMultiplier, Mathf.Clamp01((dist - FalloffStartDistance) / (FalloffEndDistance - FalloffStartDistance))));
 }

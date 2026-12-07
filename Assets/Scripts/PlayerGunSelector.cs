@@ -20,9 +20,7 @@ public class PlayerGunSelector : MonoBehaviour
     [SerializeField] private bool AimTowardsCrosshair = true;
     [SerializeField, Min(1f)] private float DefaultAimDistance = 100f;
     [SerializeField] private bool EnableCanvasHUD = true;
-    [SerializeField] private bool EnableWeaponFeedback = true;
     [SerializeField] private bool EnablePlayerHealth = true;
-    [SerializeField] private bool SpawnSandboxTargetsAndPickups = true;
 
     [Space, Header("Runtime Filled")]
     public GunScriptableObject ActiveGun;
@@ -34,7 +32,6 @@ public class PlayerGunSelector : MonoBehaviour
     public WeaponInventory Inventory { get { EnsureInitialized(); return inventory; } }
     public WeaponInstance ActiveWeaponInstance => Inventory.ActiveWeapon;
     public IReadOnlyList<GunScriptableObject> StartingGuns => Guns;
-    public Transform GunParentTransform => GunParent;
 
     private void Awake() => EnsureInitialized();
 
@@ -44,18 +41,21 @@ public class PlayerGunSelector : MonoBehaviour
         InitializeStartingLoadout();
 
         if (EnablePlayerHealth) { EnsureComponent<Health>(); EnsureComponent<PlayerHealthController>(); }
-        if (EnableWeaponFeedback) EnsureComponent<WeaponFeedbackController>();
         if (EnableCanvasHUD) EnsureComponent<PlayerHUD>();
-        if (SpawnSandboxTargetsAndPickups) EnsureComponent<LooterShooterSandboxSpawner>();
     }
 
     private void LateUpdate()
     {
         if (!AimTowardsCrosshair || GunParent == null) return;
-        Transform aim = aimSource != null ? aimSource : Camera.main?.transform;
+        Transform aim = aimSource;
+        if (aim == null)
+        {
+            Camera cam = Camera.main;
+            aim = cam != null ? cam.transform : null;
+        }
         if (aim == null) return;
 
-        LayerMask mask = ActiveGun?.ShootConfig != null ? ActiveGun.ShootConfig.HitMask : (LayerMask)Physics.DefaultRaycastLayers;
+        LayerMask mask = ActiveGun != null && ActiveGun.ShootConfig != null ? ActiveGun.ShootConfig.HitMask : (LayerMask)Physics.DefaultRaycastLayers;
         Vector3 target = aim.position + aim.forward * DefaultAimDistance;
         if (Physics.Raycast(aim.position, aim.forward, out RaycastHit hit, DefaultAimDistance, mask, QueryTriggerInteraction.Ignore) && hit.distance > 1.5f)
             target = hit.point;
@@ -71,13 +71,6 @@ public class PlayerGunSelector : MonoBehaviour
         inventory.OnWeaponUnequipped -= HandleUnequipped;
         inventory.OnWeaponRemoved -= HandleRemoved;
         for (int i = 0; i < inventory.Weapons.Count; i++) inventory.Weapons[i].ReleaseRuntimeResources();
-    }
-
-    public WeaponInstance AddWeapon(GunScriptableObject def, bool autoEquip = false)
-    {
-        WeaponInstance w = Inventory.AddWeapon(def);
-        if (w != null && autoEquip) Inventory.Equip(w);
-        return w;
     }
 
     public bool PickupWeapon(WeaponInstance instance)
@@ -117,7 +110,10 @@ public class PlayerGunSelector : MonoBehaviour
     private void SetupAimPivot()
     {
         FirstPersonController fps = GetComponentInParent<FirstPersonController>();
-        aimSource = fps != null && fps.CinemachineCameraTarget != null ? fps.CinemachineCameraTarget.transform : Camera.main?.transform;
+        Camera cam = Camera.main;
+        aimSource = fps != null && fps.CinemachineCameraTarget != null
+            ? fps.CinemachineCameraTarget.transform
+            : (cam != null ? cam.transform : null);
         if (FollowCameraPitch && GunParent != null && aimSource != null && !GunParent.IsChildOf(aimSource))
             GunParent.SetParent(aimSource, true);
     }

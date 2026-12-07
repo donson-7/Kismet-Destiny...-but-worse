@@ -30,11 +30,6 @@ public static class WeaponRarityUtility
         }
     }
 
-    public static string GetHexColor(WeaponRarity rarity)
-    {
-        return ColorUtility.ToHtmlStringRGB(GetColor(rarity));
-    }
-
     public static WeaponRarity RollRandomRarity()
     {
         float roll = Random.value;

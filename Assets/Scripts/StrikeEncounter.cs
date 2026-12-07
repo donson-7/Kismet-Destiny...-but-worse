@@ -25,9 +25,7 @@ public class StrikeWave
 /// </summary>
 public class StrikeEncounter : MonoBehaviour
 {
-    public static StrikeEncounter ActiveEncounter { get; private set; }
     public static string CurrentObjectiveText { get; private set; } = "Explore the Strike — Activate a Quadrant";
-    public static event Action<string> OnObjectiveChanged;
 
     [Header("Encounter")]
     [SerializeField] private string EncounterName = "Quadrant A";
@@ -74,7 +72,11 @@ public class StrikeEncounter : MonoBehaviour
         }
     }
 
-    private void Awake() => SetDoorsClosed(false);
+    private void Awake()
+    {
+        CurrentObjectiveText = "Explore the Strike — Activate a Quadrant";
+        SetDoorsClosed(false);
+    }
 
     private void OnTriggerEnter(Collider other)
     {
@@ -87,18 +89,13 @@ public class StrikeEncounter : MonoBehaviour
 
         EnsureNavMesh();
         IsActive = true;
-        ActiveEncounter = this;
         SetDoorsClosed(true);
         OnEncounterStarted?.Invoke();
         StartCoroutine(RunWavesRoutine());
         return true;
     }
 
-    public static void SetObjectiveText(string text)
-    {
-        CurrentObjectiveText = text;
-        OnObjectiveChanged?.Invoke(text);
-    }
+    public static void SetObjectiveText(string text) => CurrentObjectiveText = text;
 
     private IEnumerator RunWavesRoutine()
     {
@@ -117,7 +114,6 @@ public class StrikeEncounter : MonoBehaviour
 
         IsActive = false;
         IsCleared = true;
-        if (ActiveEncounter == this) ActiveEncounter = null;
         SetDoorsClosed(false);
         DropClearLoot(pool);
         OnEncounterCleared?.Invoke();
@@ -135,14 +131,15 @@ public class StrikeEncounter : MonoBehaviour
             GameObject go = EnemyPrefab != null ? Instantiate(EnemyPrefab, pos, Quaternion.identity) : CreateDefaultEnemy(pos, wave);
             go.transform.localScale = Vector3.one * wave.EnemyScale;
 
-            Health h = go.GetComponent<Health>() ?? go.AddComponent<Health>();
+            if (!go.TryGetComponent(out Health h)) h = go.AddComponent<Health>();
             h.ResetHealth(wave.EnemyHealth);
 
             if (go.TryGetComponent(out EnemyAI ai))
             {
                 ai.SetSpawnPosition(pos);
-                ai.ConfigureStats(wave.EnemyMoveSpeed, wave.EnemyAttackDamage, wave.EnemyColor, false);
+                ai.ConfigureStats(wave.EnemyMoveSpeed, wave.EnemyAttackDamage, wave.EnemyColor);
                 ai.ConfigureLootPool(pool, EnemyDropChance);
+                ai.ForceAggro();
             }
 
             aliveEnemies.Add(h);

@@ -26,9 +26,6 @@ public class WeaponInstance
     public GunType Type => definition != null ? definition.Type : default;
     public string Name => definition != null ? definition.Name : string.Empty;
     public WeaponRarity Rarity => rarity;
-    public float DamageMultiplier => damageMultiplier;
-    public float FireRateMultiplier => fireRateMultiplier;
-    public int BonusMagazineCapacity => bonusMagazineCapacity;
     public bool IsSpawned => runtimeGun != null && runtimeGun.IsSpawned;
 
     public float EffectiveDamage => definition != null && definition.ShootConfig != null
@@ -37,10 +34,6 @@ public class WeaponInstance
         ? Mathf.Max(0.02f, definition.ShootConfig.FireRate * fireRateMultiplier) : 0.25f;
     public int EffectiveMagazineSize => definition != null && definition.ShootConfig != null
         ? Mathf.Max(1, definition.ShootConfig.MagazineSize + bonusMagazineCapacity) : 1;
-
-    public int CurrentAmmo => runtimeGun != null ? runtimeGun.CurrentAmmo : EffectiveMagazineSize;
-    public int MaxAmmo => runtimeGun != null ? runtimeGun.MaxAmmo : EffectiveMagazineSize;
-    public bool IsReloading => runtimeGun != null && runtimeGun.IsReloading;
 
     public WeaponInstance(GunScriptableObject definition)
         : this(definition, Guid.NewGuid().ToString("N"), WeaponRarity.Common, 1f, 1f, 0) { }
@@ -93,9 +86,14 @@ public class WeaponInstance
         return runtimeGun;
     }
 
-    public void Spawn(Transform parent, MonoBehaviour owner) => GetOrCreateRuntimeGun()?.Spawn(parent, owner);
-    public void SetActive(bool isActive) => runtimeGun?.SetModelActive(isActive);
-    public void Despawn() => runtimeGun?.Despawn();
+    public void Spawn(Transform parent, MonoBehaviour owner)
+    {
+        GunScriptableObject gun = GetOrCreateRuntimeGun();
+        if (gun != null) gun.Spawn(parent, owner);
+    }
+
+    public void SetActive(bool isActive) { if (runtimeGun != null) runtimeGun.SetModelActive(isActive); }
+    public void Despawn() { if (runtimeGun != null) runtimeGun.Despawn(); }
 
     public void ReleaseRuntimeResources()
     {

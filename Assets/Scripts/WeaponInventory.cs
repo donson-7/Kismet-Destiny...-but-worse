@@ -10,7 +10,6 @@ public class WeaponInventory
     private readonly WeaponInstance[] equippedSlots;
 
     public IReadOnlyList<WeaponInstance> Weapons => weapons;
-    public IReadOnlyList<WeaponInstance> EquippedSlots => equippedSlots;
     public int EquippedSlotCount => equippedSlots.Length;
     public int MaxCapacity { get; }
     public int ActiveSlotIndex { get; private set; } = -1;
@@ -69,8 +68,6 @@ public class WeaponInventory
     public bool RemoveWeapon(string instanceId) => RemoveWeapon(GetById(instanceId));
     public bool Contains(WeaponInstance instance) => instance != null && weapons.Contains(instance);
     public WeaponInstance GetById(string id) => string.IsNullOrEmpty(id) ? null : weapons.Find(w => w.InstanceId == id);
-    public WeaponInstance FindFirstByType(GunType type) => weapons.Find(w => w.Type == type);
-    public WeaponInstance FindFirstByDefinition(GunScriptableObject def) => def == null ? null : weapons.Find(w => w.Definition == def);
     public WeaponInstance GetWeaponInSlot(int slot) => IsValidSlot(slot) ? equippedSlots[slot] : null;
     public int GetSlotIndex(WeaponInstance instance) => instance == null ? -1 : Array.IndexOf(equippedSlots, instance);
     public bool IsEquipped(WeaponInstance instance) => GetSlotIndex(instance) != -1;

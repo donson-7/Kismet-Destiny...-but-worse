@@ -20,3 +20,10 @@ MonoBehaviour:
   BaseDamage: 33
   MagazineSize: 12
   ReloadDuration: 1.4
+  PelletsPerShot: 1
+  FalloffStartDistance: 15
+  FalloffEndDistance: 35
+  MinFalloffMultiplier: 0.35
+  FireClip: {fileID: 8300000, guid: 744497dbdfcfc8d46a0369c52fec43c5, type: 3}
+  ReloadClip: {fileID: 8300000, guid: 93d40762015651b448490b33544d5b41, type: 3}
+  EmptyClip: {fileID: 0}

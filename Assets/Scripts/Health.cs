@@ -38,6 +38,17 @@ public class Health : MonoBehaviour, IDamageable
         }
     }
 
+    public void Heal(float amount)
+    {
+        if (IsDead || amount <= 0f || CurrentHealth >= maxHealth)
+        {
+            return;
+        }
+
+        CurrentHealth = Mathf.Min(maxHealth, CurrentHealth + amount);
+        OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
+    }
+
     public void ResetHealth(float? newMaxHealth = null)
     {
         if (newMaxHealth.HasValue)
