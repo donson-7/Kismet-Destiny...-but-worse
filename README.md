@@ -2,7 +2,7 @@
 
 ## Overview of the Game
 
-The idea was to make a small first-person looter shooter inspired by Destiny's Strikes. The player explores a multi-room ProBuilder facility on foot, fighting through two side quadrants before facing a final Boss in the central area. Pulling the lever in each quadrant locks the doorway behind you and spawns three waves of NavMesh-driven enemies. Defeating enemies and clearing encounters drops randomized rarity weapons (Common to Legendary) that can be picked up, equipped, swapped, and managed in an inventory.
+My idea was to make Destiny's Strikes/Dungeons... but worse. The player explores a multi-room ProBuilder facility on foot, fighting through two side quadrants before facing a final Boss in the central area. Pulling the lever in each quadrant locks the doorway behind you and spawns three waves of NavMesh-driven enemies. Defeating enemies and clearing encounters drops randomized rarity weapons (Common to Legendary) that can be picked up, equipped, swapped, and managed in an inventory.
 
 The main parts of the game are:
 
@@ -15,7 +15,7 @@ The main parts of the game are:
 Game features:
 
 - Weapon inventory storing multiple distinct weapon instances (including duplicates of the same weapon asset)
-- Equipping, unequipping, dropping into the world, and switching between equipped loadout slots (`1–3` or scroll wheel)
+- Equipping, unequipping, dropping into the world, and switching between equipped loadout slots (`1 or 2` or scroll wheel)
 - Randomized weapon rarities (`Common` to `Legendary`) scaling damage, fire rate, and magazine size
 - Distance-based damage falloff and multi-pellet shooting for shotguns
 - Wave-based `StrikeEncounter` progression with prerequisite locking, doorway barriers, and guaranteed clear rewards
@@ -26,7 +26,6 @@ Game features:
 
 - Download Unity **6000.5.3f1** (Unity 6) using the Unity Hub
 - Clone or download the project
-- Open the project folder (`Kismet Mock`) from the Unity Hub
 - Open the scene `Assets/Scenes/SampleScene.unity` and press Play
 - The game requires a computer with a mouse and keyboard
 
@@ -61,7 +60,6 @@ Game features:
 - **EnemyAI** – `NavMeshAgent` enemy AI with patrol, chase, aggro-on-hit, line-of-sight ranged attacks, damage flashes, and weapon loot drops.
 - **StrikeEncounter** / **LeverInteractable** / **IInteractable** – Controls quadrant and boss wave progression, door barriers, `[E]` lever triggers, runtime `NavMeshSurface` baking, and clear rewards.
 - **WeaponPickup** / **WeaponCatalog** / **DamageNumberPopup** – World loot pickups with rarity rings, runtime weapon catalog for drop pools, and floating damage popups.
-- **WeaponInventoryTests** (editor only) – 15 EditMode NUnit tests covering inventory storage, equipping/switching, rolled stat isolation, damage falloff, health, and pickup/drop flow.
 
 ### Assets
 
@@ -69,7 +67,7 @@ Game features:
 - Player controller & environment props: Unity Starter Assets (First Person Controller)
 - Muzzle flash & particle effects: Unity Particle Pack
 - Level geometry: Unity ProBuilder (`com.unity.feature.worldbuilding`)
-- Weapon audio: Custom `.wav` sound effects in `Assets/Sound/`
+- Weapon audio: Me imitating a reloading gun, and some basic sound design.
 
 ## Time Table
 
@@ -86,13 +84,6 @@ Game features:
 | Weapon sounds | 0.5 |
 | Playtesting, debugging & cleanup | 2 |
 | **All** | **23** |
-
-## Known Issues
-
-- The HUD and floating health bars/damage numbers use Unity IMGUI (`OnGUI`) rather than styled Canvas UI prefabs
-- Enemies use Unity Capsule primitives by default unless a custom `EnemyPrefab` is assigned on `StrikeEncounter`
-- Audio clips (`FireClip`, `ReloadClip`, `EmptyClip`) only play for weapons that have clips assigned in their `ShootConfig` asset (currently `RifleShootConfig` has `StreamerShot.wav` assigned)
-- `StrikeEncounter.Doors` only close while an encounter is active unless exit/next-room doors are also hooked up via `OnEncounterCleared`
 
 ## References
 
