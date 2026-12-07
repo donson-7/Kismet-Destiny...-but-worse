@@ -79,19 +79,17 @@ Game features:
 
 ## Time Table
 
-*(Adjust these estimates to match your actual hours before submitting)*
-
 | Task | Time it Took (in hours) |
 |---|---|
-| Setting up Unity, GitHub, and Starter Assets | 2-3 |
-| Base ScriptableObject shooting and trail pooling | 3-4 |
-| Weapon inventory, instances, equip/unequip, and switching | 4-5 |
-| Ammo, reloading, rarities, pickups, and damage falloff | 3-4 |
-| Enemy AI, NavMesh, health system, and damage popups | 4 |
-| Building the Strike level in ProBuilder | 5-6 |
-| Strike encounters, levers, doors, and Boss flow | 3 |
-| HUD, sounds, playtesting, and bugfixing | 3-4 |
-| **All** | **27-33** |
+| Unity setup, GitHub, Starter Assets & importing asset packs | 2 |
+| Base ScriptableObject shooting, prefabs & bullet trails | 3-4 |
+| Weapon inventory, instances, rarities, ammo & damage falloff | 2-3 |
+| Health system, Enemy AI, NavMesh & Strike encounter scripts | 2-3 |
+| Building the ProBuilder Strike level (`SampleScene.unity`) | 3-4 |
+| Wiring levers, doors, wave spawners, Boss, skybox & materials | 2-3 |
+| Weapon sounds | 0.5 |
+| Playtesting, debugging & cleanup | 2-3 |
+| **All** | **16.5-22.5** |
 
 ## Known Issues
 
