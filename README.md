@@ -1,11 +1,5 @@
 # Kismet Mock
 
-*Visual*
-
-<!-- Add your gameplay GIF or screenshot here, e.g.:
-![Gameplay](Images/gameplay.gif)
--->
-
 ## Overview of the Game
 
 The idea was to make a small first-person looter shooter inspired by Destiny's Strikes. The player explores a multi-room ProBuilder facility on foot, fighting through two side quadrants before facing a final Boss in the central area. Pulling the lever in each quadrant locks the doorway behind you and spawns three waves of NavMesh-driven enemies. Defeating enemies and clearing encounters drops randomized rarity weapons (Common to Legendary) that can be picked up, equipped, swapped, and managed in an inventory.
@@ -81,15 +75,17 @@ Game features:
 
 | Task | Time it Took (in hours) |
 |---|---|
-| Unity setup, GitHub, Starter Assets & importing asset packs | 2 |
-| Base ScriptableObject shooting, prefabs & bullet trails | 3-4 |
-| Weapon inventory, instances, rarities, ammo & damage falloff | 2-3 |
-| Health system, Enemy AI, NavMesh & Strike encounter scripts | 2-3 |
-| Building the ProBuilder Strike level (`SampleScene.unity`) | 3-4 |
-| Wiring levers, doors, wave spawners, Boss, skybox & materials | 2-3 |
+| Unity & GitHub project setup | 0.5 |
+| Starter Assets & importing asset packs | 1 |
+| Conceptualizing the project | 0.5 |
+| ScriptableObject weapon system, shooting, prefabs & bullet trails | 5 |
+| Weapon inventory, runtime ScriptableObject instances, rarities & falloff | 4 |
+| Health system, Enemy AI, NavMesh & Strike encounter scripts | 3.5 |
+| Building the ProBuilder Strike level (`SampleScene.unity`) | 3 |
+| Wiring levers, doors, wave spawners, Boss, skybox & materials | 3 |
 | Weapon sounds | 0.5 |
-| Playtesting, debugging & cleanup | 2-3 |
-| **All** | **16.5-22.5** |
+| Playtesting, debugging & cleanup | 2 |
+| **All** | **23** |
 
 ## Known Issues
 
